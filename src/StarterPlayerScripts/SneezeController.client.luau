@@ -86,6 +86,8 @@ end
 local bigLabel = makeLabel("BigText", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.6, 0.15))
 local bigScale = Instance.new("UIScale")
 bigScale.Parent = bigLabel
+local newsLabel = makeLabel("News", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.5, 0.07))
+newsLabel.TextColor3 = Color3.fromRGB(255, 205, 60)
 local hintLabel = makeLabel("Hint", UDim2.new(0.5, 0, 1, -74), UDim2.new(0.4, 0, 0, 24))
 
 -- On touch screens Roblox puts a jump button in the bottom right corner. SNEEZE goes above it
@@ -197,6 +199,18 @@ local function hintText(meter: number, aiming: boolean, nearPepper: boolean): st
 	return "Go to the pepper"
 end
 
+-- Everyone hears who did a Mega Sneeze.
+local newsNumber = 0
+ReplicatedStorage:WaitForChild("MegaSneeze").OnClientEvent:Connect(function(sneezer: Player)
+	newsNumber += 1
+	local mine = newsNumber
+	newsLabel.Text = `{if sneezer == player then "You" else sneezer.DisplayName} did a MEGA SNEEZE!`
+	task.wait(4)
+	if mine == newsNumber then
+		newsLabel.Text = ""
+	end
+end)
+
 local showingScore = false
 
 RunService.RenderStepped:Connect(function(deltaTime)
@@ -227,6 +241,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		message = "POP!"
 	elseif phase == "Shoved" then
 		message = "SNEEZED ON!"
+	elseif phase == "Blasted" then
+		message = "MEGA SNEEZED!"
 	end
 	if message ~= bigLabel.Text then
 		bigLabel.Text = message

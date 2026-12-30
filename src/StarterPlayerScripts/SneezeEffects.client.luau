@@ -245,7 +245,7 @@ local function onPhase(player: Player, root: BasePart, phase: string)
 		if mine then
 			addShake(0.45 + 0.55 * power)
 		end
-	elseif phase == "Shoved" then
+	elseif phase == "Shoved" or phase == "Blasted" then
 		playFrom(root, Config.Sounds.Whoosh)
 		dust(root, 0.6)
 		if mine then
@@ -270,6 +270,26 @@ local function onPhase(player: Player, root: BasePart, phase: string)
 	end
 end
 
+-- A Mega Sneeze is heard and felt by the whole server.
+ReplicatedStorage:WaitForChild("MegaSneeze").OnClientEvent:Connect(function(sneezer: Player)
+	local character = sneezer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local ear = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		for turn = 0, 300, 60 do
+			local frame = CFrame.new(root.Position + Vector3.new(0, 2, 0)) * CFrame.Angles(0, math.rad(turn), 0)
+			burst(frame, 45, {
+				Color = Color3.fromRGB(150, 225, 90), StartSize = 2, EndSize = 0.5,
+				Life = 1.6, Speed = 130, Spread = 35, Drag = 1, Pull = Vector3.new(0, -50, 0),
+			})
+		end
+	end
+	if ear then
+		playFrom(ear, Config.Sounds.Sneeze, 0.6, 1.3)
+	end
+	addShake(1)
+end)
+
 RunService.RenderStepped:Connect(function(deltaTime)
 	local anyoneSniffed, anyoneInside = false, false
 
@@ -293,7 +313,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		if phase ~= last.phase then
 			onPhase(player, root, phase)
 		end
-		if touched and not last.touched and (phase == "Flying" or phase == "Shoved") then
+		if touched and not last.touched and (phase == "Flying" or phase == "Shoved" or phase == "Blasted") then
 			local power = root:GetAttribute("SneezePower") or 0
 			playFrom(root, Config.Sounds.Thud)
 			dust(root, power)

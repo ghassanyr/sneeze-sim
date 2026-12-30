@@ -95,6 +95,21 @@ Config.Upgrades = {
 	},
 }
 
+-- Things sold for Robux. The prices are set on Roblox's website, not here.
+-- An Id of 0 means "not created yet", and the shop then says it isn't for sale.
+Config.Specials = {
+	DoubleCoins = { Id = 0, Multiplier = 2 }, -- a pass: bought once, kept forever
+	MegaSneeze = { Id = 0 }, -- a product: can be bought again and again
+}
+
+-- Launches everyone in the server who is outside the safe area.
+Config.MegaSneeze = {
+	CooldownSeconds = 120, -- shared by the whole server
+	WaveSeconds = 15, -- players in mid-flight are launched when they get back, within this time
+	Speed = 260,
+	Lift = 1.5, -- above 1 throws people more upward than sideways
+}
+
 -- The all-time board beside the runway.
 Config.Leaderboard = {
 	Rows = 10, -- how many players it shows

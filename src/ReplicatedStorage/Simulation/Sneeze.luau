@@ -41,6 +41,7 @@ group.Actions = {
 --   Popped  -> flying out to the pepper, then Ready again
 -- And if somebody sneezes on you:
 --   Shoved  -> tumbling away, then Ready again where you stopped
+--   Blasted -> launched by a Mega Sneeze, then the Giant Nose brings you back
 
 -- Everything that changes during play is stored on the character as attributes,
 -- because the engine can rewind attributes when a guess turns out wrong.
@@ -187,6 +188,38 @@ local function isInSafeArea(position: Vector3): boolean
 	return position.X >= area.MinX and position.X <= area.MaxX and position.Z >= area.MinZ and position.Z <= area.MaxZ
 end
 
+-- Gives what is needed to knock a player over, or nothing if that isn't allowed right now.
+local function findVictim(other: Player, now: number): (Humanoid?, BasePart?, any)
+	local character = other.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health <= 0 or isInSafeArea(root.Position) then
+		return nil, nil, nil
+	end
+	local state = load(root)
+	if state.SneezePhase ~= "Ready" or now < state.SneezeSafeUntil then
+		return nil, nil, nil
+	end
+	return humanoid, root, state
+end
+
+-- They keep their meter, but lose their aim.
+local function knock(humanoid: Humanoid, root: BasePart, state: any, phase: string, velocity: Vector3, now: number)
+	setPhase(state, phase, now)
+	state.SneezeAimStartedAt = 0
+	state.SneezeTouchedAt = 0
+	state.SneezeRestingAt = 0
+	save(root, state)
+	local sideways = velocity * Vector3.new(1, 0, 1)
+	local direction = if sideways.Magnitude > 0.1 then sideways.Unit else Config.Runway.Forward
+	throw(humanoid, root, velocity, direction:Cross(Vector3.yAxis) * -Config.Flight.TumbleSpeed)
+end
+
+local function flatDirection(from: Vector3, to: Vector3): (Vector3, number)
+	local away = (to - from) * Vector3.new(1, 0, 1)
+	return if away.Magnitude > 0.1 then away.Unit else Config.Runway.Forward, away.Magnitude
+end
+
 -- Server only: a device can't predict other players, so it waits to be told.
 local function shoveOthers(sneezer: Player, root: BasePart, power: number, now: number)
 	if not RunService:IsServer() or isInSafeArea(root.Position) then
@@ -194,38 +227,42 @@ local function shoveOthers(sneezer: Player, root: BasePart, power: number, now: 
 	end
 	local knockback = Config.Knockback
 	for _, other in Players:GetPlayers() do
-		local character = other.Character
-		local otherRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if other == sneezer or not otherRoot or not humanoid or humanoid.Health <= 0 then
+		local humanoid, otherRoot, state = findVictim(other, now)
+		if other == sneezer or not humanoid or not otherRoot then
 			continue
 		end
-		local state = load(otherRoot)
-		if state.SneezePhase ~= "Ready" or now < state.SneezeSafeUntil or isInSafeArea(otherRoot.Position) then
+		local direction, distance = flatDirection(root.Position, otherRoot.Position)
+		if distance > knockback.Radius then
 			continue
 		end
-		local away = (otherRoot.Position - root.Position) * Vector3.new(1, 0, 1)
-		if away.Magnitude > knockback.Radius then
-			continue
-		end
-		local direction = if away.Magnitude > 0.1 then away.Unit else Config.Runway.Forward
-		local speed = Formulas.ShoveSpeed(
-			knockback.MinSpeed,
-			knockback.MaxSpeed,
-			power,
-			1 - away.Magnitude / knockback.Radius
-		)
-
-		-- They keep their meter, but lose their aim.
-		setPhase(state, "Shoved", now)
-		state.SneezeAimStartedAt = 0
-		state.SneezeTouchedAt = 0
-		state.SneezeRestingAt = 0
-		save(otherRoot, state)
+		local closeness = 1 - distance / knockback.Radius
+		local speed = Formulas.ShoveSpeed(knockback.MinSpeed, knockback.MaxSpeed, power, closeness)
 		local velocity = (direction + Vector3.new(0, knockback.Lift, 0)).Unit * speed
-		local spin = direction:Cross(Vector3.yAxis) * -Config.Flight.TumbleSpeed
-		throw(humanoid, otherRoot, velocity, spin)
+		knock(humanoid, otherRoot, state, "Shoved", velocity, now)
 	end
+end
+
+-- For the server's Purchases script.
+function group.IsOutsideSafeArea(player: Player): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and not isInSafeArea(root.Position)
+end
+
+function group.CanBlast(player: Player): boolean
+	return findVictim(player, time()) ~= nil
+end
+
+-- A Mega Sneeze hits one player. Returns false if they can't be launched right now.
+function group.Blast(player: Player, from: Vector3): boolean
+	local now = time()
+	local humanoid, root, state = findVictim(player, now)
+	if not humanoid or not root then
+		return false
+	end
+	local direction = flatDirection(from, root.Position)
+	local velocity = (direction + Vector3.new(0, Config.MegaSneeze.Lift, 0)).Unit * Config.MegaSneeze.Speed
+	knock(humanoid, root, state, "Blasted", velocity, now)
+	return true
 end
 
 ---------------------------------------------------------------- sniffing and launching
@@ -421,6 +458,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			end
 		elseif state.SneezePhase == "Shoved" then
 			beShoved(humanoid, root, state, now, deltaTime)
+		elseif state.SneezePhase == "Blasted" then
+			if tumble(root, state, now, deltaTime) then
+				callTheNose(root, state, now) -- too far to walk back
+			end
 		else
 			rideTheNose(humanoid, root, state, now, deltaTime)
 		end

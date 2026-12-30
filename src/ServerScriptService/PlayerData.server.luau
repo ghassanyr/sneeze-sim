@@ -12,9 +12,16 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage:WaitForChild("Config") :: ModuleScript)
 local Formulas = require(ReplicatedStorage:WaitForChild("Formulas") :: ModuleScript)
 local ProfileStore = require(ServerScriptService:WaitForChild("ProfileStore") :: ModuleScript) :: any
+local Purchases = require(ServerScriptService:WaitForChild("Purchases") :: ModuleScript)
 
 local UPGRADES: { [string]: any } = {}
-local NEW_PLAYER = { Coins = 0, BestDistance = 0, Levels = {} :: { [string]: number } }
+local NEW_PLAYER = {
+	Coins = 0,
+	BestDistance = 0,
+	Levels = {} :: { [string]: number },
+	MegaCredits = 0, -- Mega Sneezes paid for but not used yet
+	Receipts = {} :: { string }, -- purchases already granted, so none is ever granted twice
+}
 for _, upgrade in Config.Upgrades do
 	UPGRADES[upgrade.Id] = upgrade
 	NEW_PLAYER.Levels[upgrade.Id] = 0
@@ -29,10 +36,15 @@ local buyRemote = Instance.new("RemoteEvent")
 buyRemote.Name = "BuyUpgrade"
 buyRemote.Parent = ReplicatedStorage
 
+local function profileOf(player: Player): any
+	local profile = profiles[player]
+	return if profile and profile:IsActive() then profile else nil
+end
+
 -- Returns the player's saved data, or nothing if it isn't safe to change right now.
 local function dataOf(player: Player): any
-	local profile = profiles[player]
-	return if profile and profile:IsActive() then profile.Data else nil
+	local profile = profileOf(player)
+	return if profile then profile.Data else nil
 end
 
 -- The gameplay code reads levels from the character, so copy them there.
@@ -51,6 +63,7 @@ local function show(player: Player)
 	if data then
 		player:SetAttribute("Coins", data.Coins)
 		player:SetAttribute("BestDistance", data.BestDistance)
+		player:SetAttribute("MegaCredits", data.MegaCredits)
 		for id in UPGRADES do
 			player:SetAttribute(id .. "Level", data.Levels[id])
 		end
@@ -99,11 +112,21 @@ local function onJoin(player: Player)
 	profiles[player] = profile
 	show(player)
 	player:SetAttribute("SaveStatus", if ProfileStore.DataStoreState == "Access" then "Ready" else "NotSaving")
+	Purchases.OnLoaded(player)
 end
 
 ---------------------------------------------------------------- earning
 
 local lastPaid: { [Player]: number } = {}
+
+local function pay(player: Player, distance: number)
+	local multiplier = Purchases.CoinMultiplier(player) -- may take a moment, so read the data after it
+	local data = dataOf(player)
+	if data then
+		data.Coins += Formulas.CoinsEarned(distance, UPGRADES.Bonus.PerLevel, data.Levels.Bonus) * multiplier
+		show(player)
+	end
+end
 
 -- Pays once per landing. The moment of landing is used as that sneeze's ID.
 RunService.PostSimulation:Connect(function()
@@ -120,9 +143,9 @@ RunService.PostSimulation:Connect(function()
 		lastPaid[player] = landedAt
 
 		local distance = (root:GetAttribute("SneezeLastDistance") :: number?) or 0
-		data.Coins += Formulas.CoinsEarned(distance, UPGRADES.Bonus.PerLevel, data.Levels.Bonus)
 		data.BestDistance = math.max(data.BestDistance, distance)
 		show(player)
+		task.spawn(pay, player, distance)
 	end
 end)
 
@@ -144,6 +167,8 @@ buyRemote.OnServerEvent:Connect(function(player: Player, id: unknown)
 	data.Levels[upgrade.Id] = level + 1
 	show(player)
 end)
+
+Purchases.Start(profileOf, show)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastPaid[player] = nil
