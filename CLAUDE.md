@@ -1,0 +1,3 @@
+- Do not use em dashes
+- Commit as you finish tasks
+- No "co-authored by .." line at end of commit message
