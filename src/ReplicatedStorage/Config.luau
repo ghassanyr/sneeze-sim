@@ -4,7 +4,7 @@
 local Config = {}
 
 Config.Sniff = {
-	MeterPerTap = 0.04, -- 0.04 = 25 taps to fill the meter
+	TapsToFill = 15, -- taps needed to fill the meter
 	MaxTapsPerSecond = 12, -- the server ignores taps faster than this
 	TapBurst = 3, -- small allowance for taps that arrive bunched together
 	Range = 16, -- how close to the pepper you must stand, in studs
@@ -21,11 +21,23 @@ Config.Sneeze = {
 
 Config.Flight = {
 	GroundDrag = 4, -- how quickly sliding stops after landing (higher = shorter slides)
+	TumbleSpeed = 7, -- how fast you somersault through the air
+	LimbStrength = 2, -- 0 = completely limp, higher = stiffer arms and legs
 	RestSpeed = 3, -- slower than this counts as stopped
 	RestSeconds = 0.35, -- must stay that slow for this long
 	MaxSlideSeconds = 3, -- longest bounce and slide after first touching down
 	MaxSeconds = 15, -- safety limit for a whole flight
-	ShowResultSeconds = 1.5, -- pause on the result before going back
+	ShowResultSeconds = 1, -- pause on the result before the Giant Nose sniffs
+}
+
+-- The Giant Nose sniffs you back to the start, then pops you out beside the pepper.
+Config.GiantNose = {
+	NostrilPosition = Vector3.new(6, 7, 53),
+	SniffSeconds = 1.3, -- time to be sucked back, from any distance
+	InsideSeconds = 0.35, -- time spent up the nose
+	PopSeconds = 0.8, -- time flying from the nose to the pepper
+	PopHeight = 12, -- how high the pop arcs, in studs
+	SpinSpeed = 14, -- how fast you tumble while being sucked in
 }
 
 -- The runway points along negative Z. The start line is at Z = 0, the floor at Y = 0.
@@ -35,9 +47,19 @@ Config.Runway = {
 	StartLine = Vector3.new(0, 0, 0),
 	Forward = Vector3.new(0, 0, -1),
 	PepperPosition = Vector3.new(-9, 0, 8),
-	ReturnPosition = Vector3.new(0, 3.5, 7),
+	ReturnPosition = Vector3.new(0, 0, 7), -- the spot on the floor where the nose drops you
 	SpawnPosition = Vector3.new(0, 0.5, 30),
 	MarkerSpacing = 50,
+}
+
+-- Start and Stop pick out part of a longer clip, in seconds.
+Config.Sounds = {
+	Sneeze = { Id = 9119304397, Volume = 1, Speed = 1, Start = 0, Stop = 1 },
+	Sniff = { Id = 9119305469, Volume = 0.6, Speed = 1.5, Start = 0, Stop = 0.5 },
+	GiantSniff = { Id = 9119305469, Volume = 1.6, Speed = 0.55, Start = 0, Stop = 1.1 },
+	Whoosh = { Id = 80984744279155, Volume = 0.5, Speed = 1 },
+	Thud = { Id = 9113480917, Volume = 0.9, Speed = 1 },
+	Pop = { Id = 106984966606682, Volume = 1, Speed = 0.8 },
 }
 
 return Config

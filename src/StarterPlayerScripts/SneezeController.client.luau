@@ -84,6 +84,8 @@ local function makeLabel(name: string, position: UDim2, size: UDim2): TextLabel
 end
 
 local bigLabel = makeLabel("BigText", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.6, 0.15))
+local bigScale = Instance.new("UIScale")
+bigScale.Parent = bigLabel
 local hintLabel = makeLabel("Hint", UDim2.new(0.5, 0, 1, -74), UDim2.new(0.5, 0, 0, 24))
 
 -- Roblox's jump button sits in the bottom right on phones, so stay above it.
@@ -202,12 +204,18 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	local shown = meterFill.Size.X.Scale
 	meterFill.Size = UDim2.fromScale(shown + (meter - shown) * math.min(1, deltaTime * 20), 1)
 
+	local message = ""
 	if phase == "Flying" then
-		bigLabel.Text = "ACHOO!"
-	elseif phase == "Landed" then
-		bigLabel.Text = `{root:GetAttribute("SneezeLastDistance") or 0} studs!`
-	else
-		bigLabel.Text = ""
+		message = "ACHOO!"
+	elseif phase == "Landed" or phase == "Sniffed" then
+		message = `{root:GetAttribute("SneezeLastDistance") or 0} studs!`
+	elseif phase == "Popped" then
+		message = "POP!"
+	end
+	if message ~= bigLabel.Text then
+		bigLabel.Text = message
+		bigScale.Scale = 0.3
+		TweenService:Create(bigScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 	hintLabel.Text = if ready then hintText(meter, aimStartedAt > 0, nearPepper) else ""
 	sniffButton.BackgroundTransparency = if ready and nearPepper then 0 else 0.6
