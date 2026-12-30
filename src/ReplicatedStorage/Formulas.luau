@@ -1,0 +1,39 @@
+-- Pure maths, with no Roblox objects, so it can be tested on its own.
+
+local Formulas = {}
+
+-- True only for ordinary numbers. Rejects text, nothing, infinity and "not a number".
+function Formulas.IsRealNumber(value: any): boolean
+	return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+-- Launch speed needed so a 45 degree sneeze lands at the intended distance.
+function Formulas.LaunchSpeed(meter: number, fullDistance: number, exponent: number, gravity: number): number
+	local filled = math.clamp(meter, 0, 1)
+	return math.sqrt(fullDistance * filled ^ exponent * gravity)
+end
+
+-- Direction as x, y, z. A yaw of 0 points along negative Z, the same as Roblox cameras.
+function Formulas.LaunchDirection(angleDegrees: number, yaw: number): (number, number, number)
+	local angle = math.rad(angleDegrees)
+	local flat = math.cos(angle)
+	return -math.sin(yaw) * flat, math.sin(angle), -math.cos(yaw) * flat
+end
+
+-- Where the swinging arrow points after being held for some seconds.
+function Formulas.ArrowAngle(heldSeconds: number, minAngle: number, maxAngle: number, swingSeconds: number): number
+	local progress = 0.5 - 0.5 * math.cos(2 * math.pi * heldSeconds / swingSeconds)
+	return minAngle + (maxAngle - minAngle) * progress
+end
+
+-- Whole studs gained. Starting past the start line earns no head start.
+function Formulas.ScoredDistance(launchForward: number, landForward: number): number
+	return math.max(0, math.floor(landForward - math.max(0, launchForward)))
+end
+
+-- Tap allowance: refills steadily over time and never exceeds the burst size.
+function Formulas.RefillTaps(tokens: number, elapsed: number, perSecond: number, burst: number): number
+	return math.min(burst, tokens + math.max(0, elapsed) * perSecond)
+end
+
+return Formulas
