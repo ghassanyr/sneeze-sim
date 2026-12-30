@@ -86,7 +86,7 @@ return function()
 	local safeMiddle = Vector3.new((safe.MinX + safe.MaxX) / 2, 0.05, (safe.MinZ + safe.MaxZ) / 2)
 	part("SafeFloor", Vector3.new(safeWidth, 0.1, safeLength), safeMiddle, safeColor).CanCollide = false
 	for _, x in { safe.MinX + 8, safe.MaxX - 8 } do
-		local sign = part("SafeSign", Vector3.new(14, 5, 0.5), Vector3.new(x, 8, safe.MinZ), Color3.fromRGB(35, 120, 75))
+		local sign = part("SafeSign", Vector3.new(12, 4, 0.5), Vector3.new(x, 2.2, safe.MinZ), Color3.fromRGB(35, 120, 75)) -- low, so you can see over it
 		sign.CanCollide = false
 		write(sign, Enum.NormalId.Front, "SAFE ZONE", Color3.new(1, 1, 1))
 		write(sign, Enum.NormalId.Back, "SNEEZE ZONE", Color3.new(1, 1, 1))
@@ -106,13 +106,15 @@ return function()
 	-- The all-time board. The Leaderboard script fills in the names and distances.
 	local rows = Config.Leaderboard.Rows
 	local navy = Color3.fromRGB(35, 40, 60)
-	local boardAt = Vector3.new(62, 24, -75)
-	local board = part("BestBoard", Vector3.new(40, 40, 1), boardAt, navy)
+	local boardSize = 22 -- it fits beside the runway without reaching over it
+	local boardAt = Vector3.new(38, 3.5 + boardSize / 2, -10)
+	local board = part("BestBoard", Vector3.new(boardSize, boardSize, 1), boardAt, navy)
 	board.CFrame = CFrame.lookAt(boardAt, Vector3.new(0, boardAt.Y, 18))
 	board.CanCollide = false
-	for _, x in { -15, 15 } do
-		local post = part("BoardPost", Vector3.new(2, 44, 2), boardAt, Color3.fromRGB(240, 120, 160))
-		post.CFrame = board.CFrame * CFrame.new(x, -2, 1.5)
+	for _, x in { -8, 8 } do
+		local height = boardAt.Y + boardSize / 2
+		local post = part("BoardPost", Vector3.new(1.4, height, 1.4), boardAt, Color3.fromRGB(240, 120, 160))
+		post.CFrame = board.CFrame * CFrame.new(x, height / 2 - boardAt.Y, 1.2)
 	end
 	local screen = Instance.new("SurfaceGui")
 	screen.Name = "Screen"

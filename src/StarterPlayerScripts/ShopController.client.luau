@@ -127,7 +127,7 @@ title.TextXAlignment = Enum.TextXAlignment.Left
 
 local closeButton = makeText("TextButton", "Close", "X", WHITE, window)
 closeButton.AnchorPoint = Vector2.new(1, 0)
-closeButton.Position = UDim2.fromScale(1, 0)
+closeButton.Position = UDim2.new(1, 8, 0, -8) -- in the corner, clear of the first row on small screens
 closeButton.Size = UDim2.fromOffset(46, 46)
 closeButton.BackgroundColor3 = Color3.fromRGB(220, 75, 70)
 round(closeButton, 14)

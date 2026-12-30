@@ -86,9 +86,10 @@ end
 local bigLabel = makeLabel("BigText", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.6, 0.15))
 local bigScale = Instance.new("UIScale")
 bigScale.Parent = bigLabel
-local hintLabel = makeLabel("Hint", UDim2.new(0.5, 0, 1, -74), UDim2.new(0.5, 0, 0, 24))
+local hintLabel = makeLabel("Hint", UDim2.new(0.5, 0, 1, -74), UDim2.new(0.4, 0, 0, 24))
 
--- Roblox's jump button sits in the bottom right on phones, so stay above it.
+-- On touch screens Roblox puts a jump button in the bottom right corner. SNEEZE goes above it
+-- and SNIFF beside it, because that is the easiest place to tap fast with a thumb.
 local function layoutButtons()
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -96,13 +97,22 @@ local function layoutButtons()
 	end
 	local shortSide = math.min(camera.ViewportSize.X, camera.ViewportSize.Y)
 	local size = math.clamp(shortSide * 0.24, 78, 140)
-	local jumpSpace = 20
-	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-		jumpSpace = if shortSide <= 500 then 100 else 220
-	end
-	for index, button in { sneezeButton, sniffButton } do
-		button.Size = UDim2.fromOffset(size, size)
-		button.Position = UDim2.new(1, -size / 2 - 20, 1, -jumpSpace - size / 2 - (index - 1) * (size + 10))
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local small = shortSide <= 500 -- Roblox uses a smaller jump button on these screens
+	local above = if not touch then 20 elseif small then 100 else 220
+
+	sneezeButton.Size = UDim2.fromOffset(size, size)
+	sneezeButton.Position = UDim2.new(1, -size / 2 - 20, 1, -above - size / 2)
+	if touch and camera.ViewportSize.X > camera.ViewportSize.Y then
+		local sniffSize = size * 1.15
+		local beside = if small then 110 else 186
+		local bottom = if small then 16 else 80
+		sniffButton.Size = UDim2.fromOffset(sniffSize, sniffSize)
+		sniffButton.Position = UDim2.new(1, -beside - sniffSize / 2, 1, -bottom - sniffSize / 2)
+	else
+		-- With a keyboard, or a phone held upright, there is only room for a stack.
+		sniffButton.Size = UDim2.fromOffset(size, size)
+		sniffButton.Position = UDim2.new(1, -size / 2 - 20, 1, -above - size * 1.5 - 10)
 	end
 end
 
