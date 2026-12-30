@@ -18,12 +18,9 @@ PhysicsService:CollisionGroupSetCollidable("Ghosts", "Default", false)
 
 -- Size and position of each piece, in studs, measured from the middle of the face.
 local NOSE_PIECES = {
-	{ Name = "Bridge", Size = Vector3.new(0.4, 0.85, 0.5), Offset = Vector3.new(0, 0.2, -0.1) },
-	{ Name = "Tip", Size = Vector3.new(0.72, 0.6, 0.75), Offset = Vector3.new(0, -0.12, -0.36) },
-	{ Name = "LeftSide", Size = Vector3.new(0.44, 0.42, 0.5), Offset = Vector3.new(-0.32, -0.17, -0.16) },
-	{ Name = "RightSide", Size = Vector3.new(0.44, 0.42, 0.5), Offset = Vector3.new(0.32, -0.17, -0.16) },
-	{ Name = "LeftNostril", Size = Vector3.new(0.2, 0.16, 0.2), Offset = Vector3.new(-0.17, -0.3, -0.55), Dark = true },
-	{ Name = "RightNostril", Size = Vector3.new(0.2, 0.16, 0.2), Offset = Vector3.new(0.17, -0.3, -0.55), Dark = true },
+	{ Name = "Tip", Size = Vector3.new(0.85, 0.6, 0.75), Offset = Vector3.new(0, 0, -0.2) },
+	{ Name = "LeftNostril", Size = Vector3.new(0.2, 0.17, 0.2), Offset = Vector3.new(-0.18, -0.13, -0.46), Dark = true },
+	{ Name = "RightNostril", Size = Vector3.new(0.2, 0.17, 0.2), Offset = Vector3.new(0.18, -0.13, -0.46), Dark = true },
 }
 
 local function addNose(character: Model)

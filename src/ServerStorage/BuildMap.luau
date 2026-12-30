@@ -41,6 +41,7 @@ return function()
 		local surface = Instance.new("SurfaceGui")
 		surface.Face = face
 		surface.CanvasSize = Vector2.new(200, 100) -- small canvas = big text
+		surface.LightInfluence = 0 -- readable in the shade too
 		surface.Parent = target
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
@@ -117,28 +118,46 @@ return function()
 		piece.CanCollide = false
 	end
 
-	-- The Giant Nose behind the start. It looks solid, but the real wall is invisible,
-	-- so the camera doesn't jump around when you're up the nostril.
+	-- The Giant Nose behind the start, on a giant face so it clearly reads as a nose.
+	-- Everything looks solid, but the real wall is invisible, so the camera doesn't
+	-- jump around when you're up the nostril.
+	local skin = Color3.fromRGB(245, 185, 155)
+	local nostril = Config.GiantNose.NostrilPosition
+	local function onFace(x, y, z)
+		return Vector3.new(x, nostril.Y + y, nostril.Z + z)
+	end
+
+	local face = Instance.new("Model")
+	face.Name = "GiantFace"
+	blob("Head", Vector3.new(72, 62, 36), onFace(0, 8, 30), skin, face)
+	for _, side in { -1, 1 } do
+		blob("Ear", Vector3.new(12, 20, 10), onFace(37 * side, 8, 32), skin, face)
+		blob("Eye", Vector3.new(16, 17, 10), onFace(15 * side, 20, 15), Color3.new(1, 1, 1), face)
+		blob("Pupil", Vector3.new(6, 7, 4), onFace(13 * side, 18, 10.5), Color3.fromRGB(35, 30, 40), face)
+		local brow = blob("Eyebrow", Vector3.new(17, 4, 5), onFace(16 * side, 32, 17), Color3.fromRGB(95, 60, 40), face)
+		brow.Orientation = Vector3.new(0, 0, 14 * side)
+	end
+	blob("Mouth", Vector3.new(24, 7, 6), onFace(0, -10, 16), Color3.fromRGB(130, 40, 50), face)
+	face.Parent = map
+
+	-- Only these pieces swell when the nose sniffs.
 	local nose = Instance.new("Model")
 	nose.Name = "GiantNose"
-	local skin = Color3.fromRGB(245, 170, 145)
-	local nostril = Config.GiantNose.NostrilPosition
-	local middle = Vector3.new(0, 14, nostril.Z + 14)
-	nose:SetAttribute("Middle", middle)
-	blob("Bridge", Vector3.new(17, 44, 20), middle + Vector3.new(0, 12, 3), skin, nose)
-	blob("Tip", Vector3.new(24, 20, 24), middle + Vector3.new(0, -4, -5), skin, nose)
-	blob("LeftSide", Vector3.new(16, 15, 18), middle + Vector3.new(-11, -7, 0), skin, nose)
-	blob("RightSide", Vector3.new(16, 15, 18), middle + Vector3.new(11, -7, 0), skin, nose)
+	local pink = Color3.fromRGB(245, 150, 130)
+	nose:SetAttribute("Middle", onFace(0, 4, 12))
+	blob("Tip", Vector3.new(30, 18, 24), onFace(0, 4, 8), pink, nose)
+	blob("LeftSide", Vector3.new(12, 11, 14), onFace(-13, 2, 11), pink, nose)
+	blob("RightSide", Vector3.new(12, 11, 14), onFace(13, 2, 11), pink, nose)
 	local hole = Color3.fromRGB(60, 22, 25)
-	blob("RightNostril", Vector3.new(7, 7, 8), Vector3.new(nostril.X, nostril.Y, nostril.Z - 1), hole, nose)
-	blob("LeftNostril", Vector3.new(7, 7, 8), Vector3.new(-nostril.X, nostril.Y, nostril.Z - 1), hole, nose)
+	blob("RightNostril", Vector3.new(7, 6, 7), onFace(nostril.X, 0, 0), hole, nose)
+	blob("LeftNostril", Vector3.new(7, 6, 7), onFace(-nostril.X, 0, 0), hole, nose)
 	nose.Parent = map
-	local wall = part("NoseWall", Vector3.new(32, 36, 20), middle + Vector3.new(0, 4, 4), skin)
+	local wall = part("FaceWall", Vector3.new(60, 48, 20), onFace(0, 8, 28), skin)
 	wall.Transparency = 1
 
 	-- A giant pillow at the far end.
 	local pillow = part("Pillow", Vector3.new(160, 70, 24), along(runway.Length + 30, 0, 33), Color3.fromRGB(250, 250, 255), Enum.Material.Fabric)
-	write(pillow, Enum.NormalId.Back, "BLESS YOU!", Color3.fromRGB(90, 150, 230))
+	write(pillow, Enum.NormalId.Back, "BLESS YOU!", Color3.fromRGB(25, 60, 150))
 
 	local spawnPad = Instance.new("SpawnLocation")
 	spawnPad.Name = "Spawn"

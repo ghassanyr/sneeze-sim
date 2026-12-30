@@ -32,7 +32,7 @@ Config.Flight = {
 
 -- The Giant Nose sniffs you back to the start, then pops you out beside the pepper.
 Config.GiantNose = {
-	NostrilPosition = Vector3.new(6, 7, 53),
+	NostrilPosition = Vector3.new(6, 15, 50),
 	SniffSeconds = 1.3, -- time to be sucked back, from any distance
 	InsideSeconds = 0.35, -- time spent up the nose
 	PopSeconds = 0.8, -- time flying from the nose to the pepper
@@ -56,7 +56,7 @@ Config.Runway = {
 Config.Sounds = {
 	Sneeze = { Id = 9119304397, Volume = 1, Speed = 1, Start = 0, Stop = 1 },
 	Sniff = { Id = 9119305469, Volume = 0.6, Speed = 1.5, Start = 0, Stop = 0.5 },
-	GiantSniff = { Id = 9119305469, Volume = 1.6, Speed = 0.55, Start = 0, Stop = 1.1 },
+	GiantSniff = { Id = 9119305469, Volume = 1.6, Speed = 0.55, Start = 0, Stop = 1 },
 	Whoosh = { Id = 80984744279155, Volume = 0.5, Speed = 1 },
 	Thud = { Id = 9113480917, Volume = 0.9, Speed = 1 },
 	Pop = { Id = 106984966606682, Volume = 1, Speed = 0.8 },

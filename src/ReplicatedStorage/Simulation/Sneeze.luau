@@ -13,6 +13,13 @@ local Formulas = require(ReplicatedStorage:WaitForChild("Formulas") :: ModuleScr
 
 local NORMAL_JOINT_STRENGTH = 3000 -- Roblox's default for character joints
 
+local SOLID_WHEN_LIMP = {}
+for _, side in { "Left", "Right" } do
+	for _, limb in { "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot" } do
+		SOLID_WHEN_LIMP[side .. limb] = true
+	end
+end
+
 local group = {}
 
 group.Actions = {
@@ -88,6 +95,10 @@ local function setLimp(character: Model, limp: boolean)
 			joint.IsKinematic = not limp
 			joint.MaxTorque = if limp then Config.Flight.LimbStrength else NORMAL_JOINT_STRENGTH
 		end
+		-- Arms and legs normally pass through things. While floppy they must rest on the floor.
+		if joint and SOLID_WHEN_LIMP[part.Name] and part:IsA("BasePart") and part.CanCollide ~= limp then
+			part.CanCollide = limp
+		end
 	end
 end
 
@@ -128,7 +139,7 @@ local function sniff(root: BasePart, state: any)
 	end
 end
 
-local function launch(player: Player, root: BasePart, state: any, now: number)
+local function launch(player: Player, humanoid: Humanoid, root: BasePart, state: any, now: number)
 	-- Both sides share a clock, so the server works out the arrow's angle by itself.
 	local angle = Formulas.ArrowAngle(
 		now - state.SneezeAimStartedAt,
@@ -156,8 +167,17 @@ local function launch(player: Player, root: BasePart, state: any, now: number)
 	state.SneezeRestingAt = 0
 
 	local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
-	root.AssemblyLinearVelocity = Vector3.new(Formulas.LaunchDirection(angle, yaw)) * speed
-	root.AssemblyAngularVelocity = right * -Config.Flight.TumbleSpeed
+	local velocity = Vector3.new(Formulas.LaunchDirection(angle, yaw)) * speed
+	-- Go floppy first, then throw every body part. Throwing only the torso would lose speed,
+	-- because it would have to drag the loose arms, legs and head along.
+	local character = root.Parent :: Model
+	keepFloppy(humanoid, character)
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") then
+			part.AssemblyLinearVelocity = velocity
+			part.AssemblyAngularVelocity = right * -Config.Flight.TumbleSpeed
+		end
+	end
 end
 
 ---------------------------------------------------------------- flying and landing
@@ -282,9 +302,8 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		if aimHeld and not state.SneezeAimHeld and state.SneezeMeter >= Config.Sneeze.MinMeter then
 			state.SneezeAimStartedAt = now
 		elseif not aimHeld and state.SneezeAimStartedAt > 0 then
-			launch(player, root, state, now)
+			launch(player, humanoid, root, state, now)
 			state.SneezeAimStartedAt = 0
-			keepFloppy(humanoid, character)
 		end
 	else
 		keepFloppy(humanoid, character)
