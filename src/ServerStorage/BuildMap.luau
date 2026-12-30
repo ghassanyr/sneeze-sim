@@ -59,21 +59,22 @@ return function()
 
 	-- Ground: the runway changes color every 500 studs, so you can see how far you got.
 	local back = 120
+	local thick = 60 -- a thin floor lets very fast landings punch an arm or leg through
 	local colors = {
 		Color3.fromRGB(255, 173, 173), Color3.fromRGB(255, 214, 165), Color3.fromRGB(253, 255, 182),
 		Color3.fromRGB(202, 255, 191), Color3.fromRGB(155, 246, 255), Color3.fromRGB(160, 196, 255),
 		Color3.fromRGB(189, 178, 255), Color3.fromRGB(255, 198, 255),
 	}
-	part("RunwayStart", Vector3.new(runway.Width, 4, back), along(-back / 2, 0, -2), Color3.fromRGB(235, 235, 245))
+	part("RunwayStart", Vector3.new(runway.Width, thick, back), along(-back / 2, 0, -thick / 2), Color3.fromRGB(235, 235, 245))
 	for index = 1, runway.Length / 500 do
 		local color = colors[(index - 1) % #colors + 1]
-		part("Runway" .. index, Vector3.new(runway.Width, 4, 500), along(index * 500 - 250, 0, -2), color)
+		part("Runway" .. index, Vector3.new(runway.Width, thick, 500), along(index * 500 - 250, 0, -thick / 2), color)
 	end
 	-- Grass, wide on both sides, slightly lower so the two surfaces don't flicker.
 	local total = runway.Length + back + 200
 	for index = 1, 3 do
 		local length = total / 3
-		part("Grass" .. index, Vector3.new(1200, 4, length), along(-back + length * (index - 0.5), 0, -2.2), Color3.fromRGB(110, 185, 95), Enum.Material.Grass)
+		part("Grass" .. index, Vector3.new(1200, thick, length), along(-back + length * (index - 0.5), 0, -thick / 2 - 0.2), Color3.fromRGB(110, 185, 95), Enum.Material.Grass)
 	end
 
 	part("StartLine", Vector3.new(runway.Width, 0.1, 2), along(0, 0, 0.05), Color3.new(1, 1, 1), Enum.Material.Neon).CanCollide = false

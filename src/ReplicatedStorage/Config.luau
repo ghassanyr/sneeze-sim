@@ -4,14 +4,14 @@
 local Config = {}
 
 Config.Sniff = {
-	TapsToFill = 15, -- taps needed to fill the meter
+	TapsToFill = 15, -- taps needed to fill the meter, before upgrades
 	MaxTapsPerSecond = 12, -- the server ignores taps faster than this
 	TapBurst = 3, -- small allowance for taps that arrive bunched together
 	Range = 16, -- how close to the pepper you must stand, in studs
 }
 
 Config.Sneeze = {
-	FullMeterDistance = 100, -- studs flown by a perfect full-meter sneeze
+	FullMeterDistance = 100, -- studs flown by a perfect full-meter sneeze, before upgrades
 	MeterExponent = 1.3, -- above 1 rewards waiting for a fuller meter
 	MinMeter = 0.2, -- smallest meter that can sneeze (0.2 = 20%)
 	MinAngle = 10, -- lowest point of the arrow's swing, in degrees
@@ -21,6 +21,7 @@ Config.Sneeze = {
 
 Config.Flight = {
 	GroundDrag = 4, -- how quickly sliding stops after landing (higher = shorter slides)
+	MaxBounceSpeed = 70, -- fastest you can bounce back up (70 reaches about 12 studs)
 	TumbleSpeed = 7, -- how fast you somersault through the air
 	LimbStrength = 2, -- 0 = completely limp, higher = stiffer arms and legs
 	RestSpeed = 3, -- slower than this counts as stopped
@@ -50,6 +51,35 @@ Config.Runway = {
 	ReturnPosition = Vector3.new(0, 0, 7), -- the spot on the floor where the nose drops you
 	SpawnPosition = Vector3.new(0, 0.5, 30),
 	MarkerSpacing = 50,
+}
+
+-- One stud flown earns one coin. Each level costs PriceGrowth times the one before.
+-- PerLevel means something different for each upgrade: see its comment.
+Config.Upgrades = {
+	{
+		Id = "Lungs",
+		Name = "Bigger lungs",
+		MaxLevel = 25,
+		BasePrice = 60,
+		PriceGrowth = 1.45,
+		PerLevel = 1.165, -- each level flies 1.165 times as far
+	},
+	{
+		Id = "Sniff",
+		Name = "Stronger sniff",
+		MaxLevel = 10,
+		BasePrice = 80,
+		PriceGrowth = 2.5,
+		PerLevel = 1, -- each level needs this many fewer taps
+	},
+	{
+		Id = "Bonus",
+		Name = "Coin bonus",
+		MaxLevel = 20,
+		BasePrice = 100,
+		PriceGrowth = 1.5,
+		PerLevel = 0.1, -- each level adds 10% more coins
+	},
 }
 
 -- Start and Stop pick out part of a longer clip, in seconds.

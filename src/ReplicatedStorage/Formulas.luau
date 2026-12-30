@@ -41,4 +41,24 @@ function Formulas.RefillTaps(tokens: number, elapsed: number, perSecond: number,
 	return math.min(burst, tokens + math.max(0, elapsed) * perSecond)
 end
 
+-- Price of the next level, rounded to the nearest 5 coins.
+function Formulas.UpgradePrice(basePrice: number, growth: number, level: number): number
+	return math.floor(basePrice * growth ^ level / 5 + 0.5) * 5
+end
+
+-- Studs flown by a perfect full-meter sneeze at this lung level.
+function Formulas.FullDistance(base: number, growth: number, level: number): number
+	return base * growth ^ level
+end
+
+-- Taps needed to fill the meter at this sniff level. Never less than one.
+function Formulas.TapsToFill(base: number, fewerPerLevel: number, level: number): number
+	return math.max(1, base - fewerPerLevel * level)
+end
+
+-- Whole coins for a distance. The tiny extra stops 110 from turning into 109.99999.
+function Formulas.CoinsEarned(distance: number, bonusPerLevel: number, level: number): number
+	return math.floor(distance * (1 + bonusPerLevel * level) + 0.000001)
+end
+
 return Formulas

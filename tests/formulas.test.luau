@@ -78,4 +78,31 @@ end
 yes("rejects nil", not Formulas.IsRealNumber(nil))
 yes("accepts 45", Formulas.IsRealNumber(45))
 
+-- Coins and upgrades. These numbers are copied from Config, which only loads inside Roblox.
+-- If you change an upgrade there, change it here too.
+local lungs = { Id = "Lungs", MaxLevel = 25, BasePrice = 60, PriceGrowth = 1.45, PerLevel = 1.165 }
+local sniff = { Id = "Sniff", MaxLevel = 10, BasePrice = 80, PriceGrowth = 2.5, PerLevel = 1 }
+local bonus = { Id = "Bonus", MaxLevel = 20, BasePrice = 100, PriceGrowth = 1.5, PerLevel = 0.1 }
+local full, runwayLength = 100, 5000
+for _, upgrade in { lungs, sniff, bonus } do
+	local previous = 0
+	for level = 0, upgrade.MaxLevel - 1 do
+		local price = Formulas.UpgradePrice(upgrade.BasePrice, upgrade.PriceGrowth, level)
+		assert(price > previous and price % 5 == 0, `{upgrade.Id} level {level} costs {price}`)
+		previous = price
+	end
+	yes(`{upgrade.Id} prices always rise`, previous > 0)
+end
+near("no lung upgrades", Formulas.FullDistance(full, lungs.PerLevel, 0), full)
+yes("max lungs stay on the runway", Formulas.FullDistance(full, lungs.PerLevel, lungs.MaxLevel) < runwayLength - 200)
+yes("max lungs nearly clear it", Formulas.FullDistance(full, lungs.PerLevel, lungs.MaxLevel) > runwayLength * 0.85)
+near("first sniff", Formulas.TapsToFill(15, 1, 0), 15)
+near("max sniff", Formulas.TapsToFill(15, 1, sniff.MaxLevel), 5)
+near("never below one tap", Formulas.TapsToFill(15, 1, 99), 1)
+near("zero distance pays nothing", Formulas.CoinsEarned(0, 0.1, 20), 0)
+near("no bonus", Formulas.CoinsEarned(115, 0.1, 0), 115)
+near("10% bonus", Formulas.CoinsEarned(100, 0.1, 1), 110)
+near("max bonus", Formulas.CoinsEarned(100, 0.1, 20), 300)
+yes("one good sneeze buys the first lungs", Formulas.CoinsEarned(80, 0.1, 0) >= Formulas.UpgradePrice(lungs.BasePrice, lungs.PriceGrowth, 0))
+
 print(`All {passed} checks passed`)

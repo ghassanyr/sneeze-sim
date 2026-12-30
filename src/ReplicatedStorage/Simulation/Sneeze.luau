@@ -20,6 +20,11 @@ for _, side in { "Left", "Right" } do
 	end
 end
 
+local UPGRADES = {}
+for _, upgrade in Config.Upgrades do
+	UPGRADES[upgrade.Id] = upgrade
+end
+
 local group = {}
 
 group.Actions = {
@@ -69,6 +74,11 @@ local function save(root: BasePart, state: any)
 			root:SetAttribute(name, state[name])
 		end
 	end
+end
+
+-- Upgrade levels are written on the character by the server's PlayerData script.
+local function levelOf(root: BasePart, id: string): number
+	return (root:GetAttribute(id .. "Level") :: number?) or 0
 end
 
 local function setPhase(state: any, phase: string, now: number)
@@ -134,7 +144,8 @@ local function sniff(root: BasePart, state: any)
 	end
 	state.SneezeTapTokens -= 1
 	if (root.Position - Config.Runway.PepperPosition).Magnitude <= Config.Sniff.Range then
-		local meter = state.SneezeMeter + 1 / Config.Sniff.TapsToFill
+		local taps = Formulas.TapsToFill(Config.Sniff.TapsToFill, UPGRADES.Sniff.PerLevel, levelOf(root, "Sniff"))
+		local meter = state.SneezeMeter + 1 / taps
 		state.SneezeMeter = if meter > 0.999 then 1 else meter
 	end
 end
@@ -154,7 +165,7 @@ local function launch(player: Player, humanoid: Humanoid, root: BasePart, state:
 	end
 	local speed = Formulas.LaunchSpeed(
 		state.SneezeMeter,
-		Config.Sneeze.FullMeterDistance,
+		Formulas.FullDistance(Config.Sneeze.FullMeterDistance, UPGRADES.Lungs.PerLevel, levelOf(root, "Lungs")),
 		Config.Sneeze.MeterExponent,
 		Workspace.Gravity
 	)
@@ -193,14 +204,16 @@ local function fly(root: BasePart, state: any, now: number, deltaTime: number)
 	local flightTime = now - state.SneezePhaseStartedAt
 	-- Ignore the first moment, while the character is still leaving the ground.
 	local touching = flightTime > 0.25 and isTouchingGround(root)
-	if touching then
-		if state.SneezeTouchedAt == 0 then
-			state.SneezeTouchedAt = now
-		end
-		-- Without this, a low flat sneeze slides so far that aiming well stops mattering.
+	if touching and state.SneezeTouchedAt == 0 then
+		state.SneezeTouchedAt = now
+	end
+	if state.SneezeTouchedAt > 0 then
+		-- From the first touchdown on, slow down and keep bounces small. Otherwise a low flat
+		-- sneeze slides forever, and a huge one bounces right over the end of the runway.
 		local keep = Formulas.SlideKept(deltaTime, Config.Flight.GroundDrag)
 		local velocity = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(velocity.X * keep, velocity.Y, velocity.Z * keep)
+		local up = math.min(velocity.Y, Config.Flight.MaxBounceSpeed)
+		root.AssemblyLinearVelocity = Vector3.new(velocity.X * keep, up, velocity.Z * keep)
 	end
 
 	-- Only sideways speed counts: floppy limbs keep wobbling up and down after a landing.
