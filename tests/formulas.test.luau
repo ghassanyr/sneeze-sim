@@ -111,4 +111,20 @@ near("strongest shove", Formulas.ShoveSpeed(45, 100, 1, 1), 100)
 yes("more power shoves harder", Formulas.ShoveSpeed(45, 100, 1, 0.5) > Formulas.ShoveSpeed(45, 100, 0.2, 0.5))
 yes("closer shoves harder", Formulas.ShoveSpeed(45, 100, 1, 0.9) > Formulas.ShoveSpeed(45, 100, 1, 0.1))
 
+-- The leaderboard list.
+local function listed(saved, here, rows)
+	local text = {}
+	for _, entry in Formulas.TopList(saved, here, rows) do
+		table.insert(text, `{entry.Id}:{entry.Best}`)
+	end
+	return table.concat(text, " ")
+end
+yes("empty list", listed({}, {}, 10) == "")
+yes("sorted far to near", listed({ { Id = 1, Best = 50 }, { Id = 2, Best = 90 } }, { { Id = 3, Best = 70 } }, 10) == "2:90 3:70 1:50")
+yes("a new record beats the saved one", listed({ { Id = 1, Best = 50 } }, { { Id = 1, Best = 80 } }, 10) == "1:80")
+yes("an old local number never hides a saved record", listed({ { Id = 1, Best = 80 } }, { { Id = 1, Best = 50 } }, 10) == "1:80")
+yes("players without a score are left out", listed({}, { { Id = 1, Best = 0 } }, 10) == "")
+yes("only the top rows", listed({ { Id = 1, Best = 1 }, { Id = 2, Best = 2 }, { Id = 3, Best = 3 } }, {}, 2) == "3:3 2:2")
+yes("ties keep a steady order", listed({ { Id = 9, Best = 5 }, { Id = 4, Best = 5 } }, {}, 10) == "4:5 9:5")
+
 print(`All {passed} checks passed`)

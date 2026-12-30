@@ -95,6 +95,12 @@ Config.Upgrades = {
 	},
 }
 
+-- The all-time board beside the runway.
+Config.Leaderboard = {
+	Rows = 10, -- how many players it shows
+	RefreshSeconds = 60, -- how often records are sent and the list is fetched
+}
+
 -- Start and Stop pick out part of a longer clip, in seconds.
 Config.Sounds = {
 	Sneeze = { Id = 9119304618, Volume = 2.5, Speed = 1, Start = 0.05, Stop = 1 },

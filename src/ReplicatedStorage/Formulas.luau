@@ -67,4 +67,32 @@ function Formulas.CoinsEarned(distance: number, bonusPerLevel: number, level: nu
 	return math.floor(distance * (1 + bonusPerLevel * level) + 0.000001)
 end
 
+-- Joins the saved all-time list with the players here right now, so a new record shows at once.
+-- Keeps each player's best, sorts from far to near and returns the top few.
+function Formulas.TopList(saved: { any }, here: { any }, rows: number): { any }
+	local best: { [number]: any } = {}
+	for _, list in { saved, here } do
+		for _, entry in list do
+			local known = best[entry.Id]
+			if entry.Best > 0 and (not known or entry.Best > known.Best) then
+				best[entry.Id] = entry
+			end
+		end
+	end
+	local top = {}
+	for _, entry in best do
+		table.insert(top, entry)
+	end
+	table.sort(top, function(a, b)
+		if a.Best ~= b.Best then
+			return a.Best > b.Best
+		end
+		return a.Id < b.Id
+	end)
+	for index = #top, rows + 1, -1 do
+		top[index] = nil
+	end
+	return top
+end
+
 return Formulas

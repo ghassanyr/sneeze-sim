@@ -103,6 +103,58 @@ return function()
 		end
 	end
 
+	-- The all-time board. The Leaderboard script fills in the names and distances.
+	local rows = Config.Leaderboard.Rows
+	local navy = Color3.fromRGB(35, 40, 60)
+	local boardAt = Vector3.new(62, 24, -75)
+	local board = part("BestBoard", Vector3.new(40, 40, 1), boardAt, navy)
+	board.CFrame = CFrame.lookAt(boardAt, Vector3.new(0, boardAt.Y, 18))
+	board.CanCollide = false
+	for _, x in { -15, 15 } do
+		local post = part("BoardPost", Vector3.new(2, 44, 2), boardAt, Color3.fromRGB(240, 120, 160))
+		post.CFrame = board.CFrame * CFrame.new(x, -2, 1.5)
+	end
+	local screen = Instance.new("SurfaceGui")
+	screen.Name = "Screen"
+	screen.Face = Enum.NormalId.Front
+	screen.CanvasSize = Vector2.new(1000, 1000)
+	screen.LightInfluence = 0
+	screen.Parent = board
+	local function boardText(name, text, x, y, width, height, color, align, holder)
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.Position = UDim2.fromOffset(x, y)
+		label.Size = UDim2.fromOffset(width, height)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextSize = height * 0.8
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.TextXAlignment = align
+		label.TextColor3 = color
+		label.Text = text
+		label.Parent = holder or screen
+		return label
+	end
+	local medals = { Color3.fromRGB(255, 205, 60), Color3.fromRGB(205, 215, 230), Color3.fromRGB(235, 160, 100) }
+	local white = Color3.new(1, 1, 1)
+	boardText("Title", "LONGEST SNEEZES", 0, 25, 1000, 110, medals[1], Enum.TextXAlignment.Center)
+	local rowHeight = 780 / rows
+	for index = 1, rows do
+		local row = Instance.new("Frame")
+		row.Name = "Row" .. index
+		row.Position = UDim2.fromOffset(30, 150 + (index - 1) * rowHeight)
+		row.Size = UDim2.fromOffset(940, rowHeight - 6)
+		row.BackgroundColor3 = white
+		row.BackgroundTransparency = if index % 2 == 1 then 0.9 else 1
+		row.BorderSizePixel = 0
+		row.Parent = screen
+		local color = medals[index] or white
+		boardText("Rank", tostring(index), 10, 0, 90, rowHeight - 6, color, Enum.TextXAlignment.Center, row)
+		boardText("PlayerName", "-", 120, 0, 590, rowHeight - 6, color, Enum.TextXAlignment.Left, row)
+		boardText("Distance", "", 720, 0, 200, rowHeight - 6, color, Enum.TextXAlignment.Right, row)
+	end
+	boardText("Footer", "", 0, 940, 1000, 45, Color3.fromRGB(190, 200, 220), Enum.TextXAlignment.Center)
+
 	-- Giant tissue boxes down the left side.
 	local boxColors = { Color3.fromRGB(90, 170, 240), Color3.fromRGB(240, 120, 160), Color3.fromRGB(130, 200, 120) }
 	for index = 1, 24 do
