@@ -1,5 +1,5 @@
--- What the player sees and presses. It asks the server to do things and shows the result.
--- PC keys: tap E to sniff, hold F to aim, let go of F to sneeze.
+-- What the player sees: buttons, meter, aim arrow and messages.
+-- It never decides anything. It only shows what the simulation says.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,9 +10,6 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Formulas = require(ReplicatedStorage:WaitForChild("Formulas"))
-local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local sniffRemote = remotes:WaitForChild("Sniff") :: RemoteEvent
-local sneezeRemote = remotes:WaitForChild("Sneeze") :: RemoteEvent
 
 local player = Players.LocalPlayer
 
@@ -29,7 +26,7 @@ local function roundCorners(target: GuiObject, scale: number)
 	corner.Parent = target
 end
 
-local function makeButton(name: string, text: string, color: Color3): (TextButton, UIScale)
+local function makeButton(name: string, text: string, color: Color3): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.Text = text
@@ -45,13 +42,14 @@ local function makeButton(name: string, text: string, color: Color3): (TextButto
 	padding.PaddingRight = UDim.new(0.1, 0)
 	padding.Parent = button
 	local squish = Instance.new("UIScale")
+	squish.Name = "Squish"
 	squish.Parent = button
 	button.Parent = gui
-	return button, squish
+	return button
 end
 
-local sniffButton, sniffSquish = makeButton("SniffButton", "SNIFF", Color3.fromRGB(230, 126, 34))
-local sneezeButton, sneezeSquish = makeButton("SneezeButton", "SNEEZE", Color3.fromRGB(46, 174, 96))
+local sniffButton = makeButton("SniffButton", "SNIFF", Color3.fromRGB(230, 126, 34))
+local sneezeButton = makeButton("SneezeButton", "SNEEZE", Color3.fromRGB(46, 174, 96))
 
 local meterFrame = Instance.new("Frame")
 meterFrame.Name = "Meter"
@@ -94,11 +92,11 @@ local function layoutButtons()
 	if not camera then
 		return
 	end
-	local screen = camera.ViewportSize
-	local size = math.clamp(math.min(screen.X, screen.Y) * 0.24, 78, 140)
+	local shortSide = math.min(camera.ViewportSize.X, camera.ViewportSize.Y)
+	local size = math.clamp(shortSide * 0.24, 78, 140)
 	local jumpSpace = 20
-	if UserInputService.TouchEnabled then
-		jumpSpace = if math.min(screen.X, screen.Y) <= 500 then 100 else 220
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		jumpSpace = if shortSide <= 500 then 100 else 220
 	end
 	for index, button in { sneezeButton, sniffButton } do
 		button.Size = UDim2.fromOffset(size, size)
@@ -114,14 +112,31 @@ local function watchCamera()
 	layoutButtons()
 end
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layoutButtons)
 watchCamera()
 
-local function squash(scale: UIScale)
-	scale.Scale = 0.85
-	TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-end
+---------------------------------------------------------------- connect the on-screen buttons
 
----------------------------------------------------------------- aim arrow
+-- The server creates the actions with their keys. The buttons only exist on this device,
+-- so they are attached here.
+local function connectButton(actionName: string, button: TextButton)
+	local context = player:WaitForChild("GameplayContext")
+	local action = context:WaitForChild(actionName) :: InputAction
+	local binding = Instance.new("InputBinding")
+	binding.Name = "TouchBinding"
+	binding.UIButton = button
+	binding.Parent = action
+
+	local squish = button:FindFirstChild("Squish") :: UIScale
+	action.Pressed:Connect(function()
+		squish.Scale = 0.85
+		TweenService:Create(squish, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end)
+end
+task.spawn(connectButton, "SniffAction", sniffButton)
+task.spawn(connectButton, "SneezeAction", sneezeButton)
+
+---------------------------------------------------------------- draw the current state every frame
 
 local arrow = Instance.new("Part")
 arrow.Name = "AimArrow"
@@ -133,162 +148,69 @@ arrow.CastShadow = false
 arrow.Material = Enum.Material.Neon
 arrow.Size = Vector3.new(0.6, 0.6, 9)
 
-local aimStartedAt: number? = nil
-
-local function getRoot(): BasePart?
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
-
-local function getMeter(): number
-	return player:GetAttribute("Meter") or 0
-end
-
-local function isReady(): boolean
-	return player:GetAttribute("Phase") == "Ready"
-end
-
-local function nearPepper(): boolean
-	local root = getRoot()
-	return root ~= nil and (root.Position - Config.Runway.PepperPosition).Magnitude <= Config.Sniff.Range
-end
-
-local function currentAim(startedAt: number): (number, number)
+local function drawArrow(root: BasePart, aimStartedAt: number)
 	local camera = Workspace.CurrentCamera
-	local look = if camera then camera.CFrame.LookVector else Config.Runway.Forward
+	if aimStartedAt <= 0 or not camera then
+		arrow.Parent = nil
+		return
+	end
 	local angle = Formulas.ArrowAngle(
-		os.clock() - startedAt,
+		time() - aimStartedAt,
 		Config.Sneeze.MinAngle,
 		Config.Sneeze.MaxAngle,
 		Config.Sneeze.ArrowSwingSeconds
 	)
-	return angle, math.atan2(-look.X, -look.Z)
-end
-
----------------------------------------------------------------- actions
-
-local function sniff()
-	squash(sniffSquish)
-	if isReady() then
-		sniffRemote:FireServer()
-	end
-end
-
-local function startAiming()
-	squash(sneezeSquish)
-	if isReady() and getMeter() >= Config.Sneeze.MinMeter then
-		aimStartedAt = os.clock()
-	end
-end
-
-local function releaseSneeze()
-	local startedAt = aimStartedAt
-	aimStartedAt = nil
-	if startedAt and isReady() then
-		sneezeRemote:FireServer(currentAim(startedAt))
-	end
-end
-
-local function isPress(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-end
-
--- Remember which finger is aiming, so lifting a different finger doesn't fire.
-local aimInput: InputObject? = nil
-
-sniffButton.InputBegan:Connect(function(input)
-	if isPress(input) then
-		sniff()
-	end
-end)
-
-sneezeButton.InputBegan:Connect(function(input)
-	if isPress(input) and not aimInput then
-		aimInput = input
-		startAiming()
-	end
-end)
-
-UserInputService.InputBegan:Connect(function(input, alreadyHandled)
-	if alreadyHandled then
-		return
-	end
-	if input.KeyCode == Enum.KeyCode.E then
-		sniff()
-	elseif input.KeyCode == Enum.KeyCode.F then
-		startAiming()
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input == aimInput then
-		aimInput = nil
-		releaseSneeze()
-	elseif input.KeyCode == Enum.KeyCode.F then
-		releaseSneeze()
-	end
-end)
-
--- Switching windows loses the "let go" event, so cancel the aim instead of sticking.
-UserInputService.WindowFocusReleased:Connect(function()
-	aimInput = nil
-	aimStartedAt = nil
-end)
-
----------------------------------------------------------------- showing the server's answers
-
-player:GetAttributeChangedSignal("Meter"):Connect(function()
-	TweenService:Create(meterFill, TweenInfo.new(0.1), { Size = UDim2.fromScale(getMeter(), 1) }):Play()
-end)
-
-local function onPhaseChanged()
-	local phase = player:GetAttribute("Phase")
-	if phase == "Flying" then
-		bigLabel.Text = "ACHOO!"
-	elseif phase == "Landed" then
-		bigLabel.Text = `{player:GetAttribute("LastDistance") or 0} studs!`
-	else
-		bigLabel.Text = ""
-	end
-	if phase ~= "Ready" then
-		aimStartedAt = nil
-	end
-end
-player:GetAttributeChangedSignal("Phase"):Connect(onPhaseChanged)
-onPhaseChanged()
-
-local function hintText(): string
-	if not isReady() then
-		return ""
-	elseif aimStartedAt then
-		return "Let go to sneeze!"
-	elseif getMeter() >= 1 then
-		return "Meter full! Hold SNEEZE"
-	elseif not nearPepper() then
-		return if getMeter() >= Config.Sneeze.MinMeter then "Hold SNEEZE to aim" else "Go to the pepper"
-	else
-		return "Tap SNIFF fast!"
-	end
-end
-
-RunService.RenderStepped:Connect(function()
-	hintLabel.Text = hintText()
-	sniffButton.BackgroundTransparency = if isReady() and nearPepper() then 0 else 0.6
-	sneezeButton.BackgroundTransparency = if isReady() and getMeter() >= Config.Sneeze.MinMeter then 0 else 0.6
-
-	local root = getRoot()
-	local startedAt = aimStartedAt
-	if not startedAt or not root then
-		arrow.Parent = nil
-		return
-	end
-	local angle, yaw = currentAim(startedAt)
-	local direction = Vector3.new(Formulas.LaunchDirection(angle, yaw))
+	local look = camera.CFrame.LookVector
+	local direction = Vector3.new(Formulas.LaunchDirection(angle, math.atan2(-look.X, -look.Z)))
 	local base = root.Position + Vector3.new(0, 1.5, 0)
 	arrow.CFrame = CFrame.lookAt(base + direction * 6.5, base + direction * 20)
 	-- Green near the best angle, red far from it.
 	local closeness = 1 - math.clamp(math.abs(angle - 45) / 30, 0, 1)
 	arrow.Color = Color3.fromRGB(235, 70, 60):Lerp(Color3.fromRGB(80, 230, 100), closeness)
 	arrow.Parent = Workspace
+end
+
+local function hintText(meter: number, aiming: boolean, nearPepper: boolean): string
+	local onKeyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local sneezeKey = if onKeyboard then "F" else "SNEEZE"
+	if aiming then
+		return "Let go to sneeze!"
+	elseif meter >= 1 then
+		return `Meter full! Hold {sneezeKey}`
+	elseif nearPepper then
+		return `Tap {if onKeyboard then "E" else "SNIFF"} fast!`
+	elseif meter >= Config.Sneeze.MinMeter then
+		return `Hold {sneezeKey} to aim`
+	end
+	return "Go to the pepper"
+end
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		arrow.Parent = nil
+		return
+	end
+
+	local phase = root:GetAttribute("SneezePhase") or "Ready"
+	local meter = root:GetAttribute("SneezeMeter") or 0
+	local aimStartedAt = root:GetAttribute("SneezeAimStartedAt") or 0
+	local ready = phase == "Ready"
+	local nearPepper = (root.Position - Config.Runway.PepperPosition).Magnitude <= Config.Sniff.Range
+
+	local shown = meterFill.Size.X.Scale
+	meterFill.Size = UDim2.fromScale(shown + (meter - shown) * math.min(1, deltaTime * 20), 1)
+
+	if phase == "Flying" then
+		bigLabel.Text = "ACHOO!"
+	elseif phase == "Landed" then
+		bigLabel.Text = `{root:GetAttribute("SneezeLastDistance") or 0} studs!`
+	else
+		bigLabel.Text = ""
+	end
+	hintLabel.Text = if ready then hintText(meter, aimStartedAt > 0, nearPepper) else ""
+	sniffButton.BackgroundTransparency = if ready and nearPepper then 0 else 0.6
+	sneezeButton.BackgroundTransparency = if ready and meter >= Config.Sneeze.MinMeter then 0 else 0.6
+	drawArrow(root, aimStartedAt)
 end)

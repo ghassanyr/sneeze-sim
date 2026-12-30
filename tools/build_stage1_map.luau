@@ -11,8 +11,10 @@ if old then
 	old:Destroy()
 end
 
-local map = Instance.new("Folder")
+-- "Persistent" keeps the whole runway loaded, so nobody flies off the visible part.
+local map = Instance.new("Model")
 map.Name = "Map"
+map.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 
 local function part(name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material): Part
 	local new = Instance.new("Part")
@@ -52,6 +54,7 @@ for distance = runway.MarkerSpacing, runway.Length, runway.MarkerSpacing do
 		local sign = part("Sign" .. distance, Vector3.new(14, 7, 0.5), runway.StartLine + runway.Forward * distance + Vector3.new(runway.Width / 2 + 9, 6, 0), Color3.fromRGB(40, 45, 60), Enum.Material.SmoothPlastic)
 		local surface = Instance.new("SurfaceGui")
 		surface.Face = Enum.NormalId.Back -- faces the start line
+		surface.CanvasSize = Vector2.new(200, 100) -- small canvas = big text
 		surface.Parent = sign
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)

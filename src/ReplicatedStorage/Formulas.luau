@@ -31,6 +31,11 @@ function Formulas.ScoredDistance(launchForward: number, landForward: number): nu
 	return math.max(0, math.floor(landForward - math.max(0, launchForward)))
 end
 
+-- Share of sideways speed kept after sliding on the ground for some seconds.
+function Formulas.SlideKept(elapsed: number, drag: number): number
+	return math.exp(-drag * elapsed)
+end
+
 -- Tap allowance: refills steadily over time and never exceeds the burst size.
 function Formulas.RefillTaps(tokens: number, elapsed: number, perSecond: number, burst: number): number
 	return math.min(burst, tokens + math.max(0, elapsed) * perSecond)

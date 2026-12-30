@@ -20,6 +20,7 @@ Config.Sneeze = {
 }
 
 Config.Flight = {
+	GroundDrag = 4, -- how quickly sliding stops after landing (higher = shorter slides)
 	RestSpeed = 3, -- slower than this counts as stopped
 	RestSeconds = 0.35, -- must stay that slow for this long
 	MaxSlideSeconds = 3, -- longest bounce and slide after first touching down

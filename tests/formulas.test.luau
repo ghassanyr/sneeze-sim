@@ -29,6 +29,27 @@ yes("45 beats 30 and 60", range(1, 45, 100) > range(1, 30, 100) and range(1, 45,
 local x, y, z = Formulas.LaunchDirection(37, 1.2)
 near("direction has length 1", x * x + y * y + z * z, 1)
 
+-- Flight plus the slide afterwards: the best angle must stay near the green 45 degree aim.
+local function totalDistance(angle, full)
+	local v = Formulas.LaunchSpeed(1, full, 1.3, g)
+	local slide, speed = 0, v * math.cos(math.rad(angle))
+	for _ = 1, 180 do
+		slide += speed / 60
+		speed *= Formulas.SlideKept(1 / 60, 4)
+	end
+	return range(1, angle, full) + slide
+end
+for _, full in { 100, 1000, 5000 } do
+	local best = 10
+	for angle = 10, 80 do
+		if totalDistance(angle, full) > totalDistance(best, full) then
+			best = angle
+		end
+	end
+	yes(`best angle for {full} studs is near 45 (got {best})`, best >= 38 and best <= 47)
+	yes(`slide stays small for {full} studs`, totalDistance(45, full) < full * 1.3)
+end
+
 near("arrow starts low", Formulas.ArrowAngle(0, 10, 80, 1.4), 10)
 near("arrow reaches the top", Formulas.ArrowAngle(0.7, 10, 80, 1.4), 80)
 near("arrow comes back down", Formulas.ArrowAngle(1.4, 10, 80, 1.4), 10)
