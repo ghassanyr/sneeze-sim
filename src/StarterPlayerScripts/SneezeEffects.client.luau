@@ -211,6 +211,22 @@ local function drawGiantNose(deltaTime: number)
 	end
 end
 
+-- A white outline means "can't be shoved right now".
+local function drawProtection(character: Model, protected: boolean)
+	local outline = character:FindFirstChild("ProtectedOutline")
+	if protected and not outline then
+		outline = Instance.new("Highlight")
+		outline.Name = "ProtectedOutline"
+		outline.FillTransparency = 1
+		outline.OutlineColor = Color3.new(1, 1, 1)
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = character
+	end
+	if outline then
+		outline.Enabled = protected
+	end
+end
+
 ---------------------------------------------------------------- watch every player
 
 local seen = {}
@@ -228,6 +244,12 @@ local function onPhase(player: Player, root: BasePart, phase: string)
 		spray(root, power)
 		if mine then
 			addShake(0.45 + 0.55 * power)
+		end
+	elseif phase == "Shoved" then
+		playFrom(root, Config.Sounds.Whoosh)
+		dust(root, 0.6)
+		if mine then
+			addShake(0.6)
 		end
 	elseif phase == "Sniffed" then
 		playFrom(tip, Config.Sounds.GiantSniff)
@@ -271,7 +293,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		if phase ~= last.phase then
 			onPhase(player, root, phase)
 		end
-		if touched and not last.touched and phase == "Flying" then
+		if touched and not last.touched and (phase == "Flying" or phase == "Shoved") then
 			local power = root:GetAttribute("SneezePower") or 0
 			playFrom(root, Config.Sounds.Thud)
 			dust(root, power)
@@ -287,6 +309,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 		anyoneSniffed = anyoneSniffed or phase == "Sniffed"
 		anyoneInside = anyoneInside or phase == "Inside"
 		drawNose(character, meter, aiming)
+		drawProtection(character, phase == "Ready" and time() < (root:GetAttribute("SneezeSafeUntil") or 0))
 	end
 
 	giantGoal = if anyoneInside then 1.22 elseif anyoneSniffed then 1.1 else 1

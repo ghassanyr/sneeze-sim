@@ -39,6 +39,8 @@ group.Actions = {
 --   Sniffed -> being sucked back by the Giant Nose
 --   Inside  -> up the nose
 --   Popped  -> flying out to the pepper, then Ready again
+-- And if somebody sneezes on you:
+--   Shoved  -> tumbling away, then Ready again where you stopped
 
 -- Everything that changes during play is stored on the character as attributes,
 -- because the engine can rewind attributes when a guess turns out wrong.
@@ -57,6 +59,7 @@ local DEFAULTS = {
 	SneezeRestingAt = 0,
 	SneezePathFrom = Vector3.zero,
 	SneezeLastDistance = 0,
+	SneezeSafeUntil = 0, -- can't be shoved before this time
 }
 
 local function load(root: BasePart): any
@@ -136,6 +139,95 @@ local function keepFloppy(humanoid: Humanoid, character: Model)
 	end
 end
 
+-- Goes floppy first, then throws every body part. Throwing only the torso would lose speed,
+-- because it would have to drag the loose arms, legs and head along.
+local function throw(humanoid: Humanoid, root: BasePart, velocity: Vector3, spin: Vector3)
+	local character = root.Parent :: Model
+	keepFloppy(humanoid, character)
+	for _, part in character:GetChildren() do
+		if part:IsA("BasePart") then
+			part.AssemblyLinearVelocity = velocity
+			part.AssemblyAngularVelocity = spin
+		end
+	end
+end
+
+-- Looks straight down for something solid. Players don't count as ground.
+local function findGround(root: BasePart, from: Vector3, depth: number): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { root.Parent :: Instance }
+	params.CollisionGroup = "Characters"
+	params.RespectCanCollide = true
+	return Workspace:Raycast(from, Vector3.new(0, -depth, 0), params)
+end
+
+-- Short and tall avatars stand at different heights.
+local function standingHeight(humanoid: Humanoid, root: BasePart): number
+	return humanoid.HipHeight + root.Size.Y / 2
+end
+
+local function standUp(humanoid: Humanoid, root: BasePart, state: any, floor: Vector3, facing: Vector3, now: number)
+	local character = root.Parent :: Model
+	local position = floor + Vector3.new(0, standingHeight(humanoid, root), 0)
+	setLimp(character, false)
+	setGhost(character, false)
+	character:PivotTo(CFrame.lookAlong(position, facing))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	setPhase(state, "Ready", now)
+	state.SneezeSafeUntil = now + Config.Knockback.SafeSeconds
+end
+
+---------------------------------------------------------------- shoving other players
+
+local function isInSafeArea(position: Vector3): boolean
+	local area = Config.SafeArea
+	return position.X >= area.MinX and position.X <= area.MaxX and position.Z >= area.MinZ and position.Z <= area.MaxZ
+end
+
+-- Server only: a device can't predict other players, so it waits to be told.
+local function shoveOthers(sneezer: Player, root: BasePart, power: number, now: number)
+	if not RunService:IsServer() or isInSafeArea(root.Position) then
+		return
+	end
+	local knockback = Config.Knockback
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local otherRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if other == sneezer or not otherRoot or not humanoid or humanoid.Health <= 0 then
+			continue
+		end
+		local state = load(otherRoot)
+		if state.SneezePhase ~= "Ready" or now < state.SneezeSafeUntil or isInSafeArea(otherRoot.Position) then
+			continue
+		end
+		local away = (otherRoot.Position - root.Position) * Vector3.new(1, 0, 1)
+		if away.Magnitude > knockback.Radius then
+			continue
+		end
+		local direction = if away.Magnitude > 0.1 then away.Unit else Config.Runway.Forward
+		local speed = Formulas.ShoveSpeed(
+			knockback.MinSpeed,
+			knockback.MaxSpeed,
+			power,
+			1 - away.Magnitude / knockback.Radius
+		)
+
+		-- They keep their meter, but lose their aim.
+		setPhase(state, "Shoved", now)
+		state.SneezeAimStartedAt = 0
+		state.SneezeTouchedAt = 0
+		state.SneezeRestingAt = 0
+		save(otherRoot, state)
+		local velocity = (direction + Vector3.new(0, knockback.Lift, 0)).Unit * speed
+		local spin = direction:Cross(Vector3.yAxis) * -Config.Flight.TumbleSpeed
+		throw(humanoid, otherRoot, velocity, spin)
+	end
+end
+
 ---------------------------------------------------------------- sniffing and launching
 
 local function sniff(root: BasePart, state: any)
@@ -179,31 +271,17 @@ local function launch(player: Player, humanoid: Humanoid, root: BasePart, state:
 
 	local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
 	local velocity = Vector3.new(Formulas.LaunchDirection(angle, yaw)) * speed
-	-- Go floppy first, then throw every body part. Throwing only the torso would lose speed,
-	-- because it would have to drag the loose arms, legs and head along.
-	local character = root.Parent :: Model
-	keepFloppy(humanoid, character)
-	for _, part in character:GetChildren() do
-		if part:IsA("BasePart") then
-			part.AssemblyLinearVelocity = velocity
-			part.AssemblyAngularVelocity = right * -Config.Flight.TumbleSpeed
-		end
-	end
+	shoveOthers(player, root, state.SneezePower, now)
+	throw(humanoid, root, velocity, right * -Config.Flight.TumbleSpeed)
 end
 
 ---------------------------------------------------------------- flying and landing
 
-local function isTouchingGround(root: BasePart): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { root.Parent :: Instance }
-	return Workspace:Raycast(root.Position, Vector3.new(0, -4.5, 0), params) ~= nil
-end
-
-local function fly(root: BasePart, state: any, now: number, deltaTime: number)
+-- One step of tumbling, bouncing and sliding. Returns true once the body has come to rest.
+local function tumble(root: BasePart, state: any, now: number, deltaTime: number): boolean
 	local flightTime = now - state.SneezePhaseStartedAt
 	-- Ignore the first moment, while the character is still leaving the ground.
-	local touching = flightTime > 0.25 and isTouchingGround(root)
+	local touching = flightTime > 0.25 and findGround(root, root.Position, 4.5) ~= nil
 	if touching and state.SneezeTouchedAt == 0 then
 		state.SneezeTouchedAt = now
 	end
@@ -228,9 +306,33 @@ local function fly(root: BasePart, state: any, now: number, deltaTime: number)
 
 	local rested = state.SneezeRestingAt > 0 and now - state.SneezeRestingAt >= Config.Flight.RestSeconds
 	local slidTooLong = state.SneezeTouchedAt > 0 and now - state.SneezeTouchedAt >= Config.Flight.MaxSlideSeconds
-	if rested or slidTooLong or flightTime >= Config.Flight.MaxSeconds or root.Position.Y < -50 then
+	return rested or slidTooLong or flightTime >= Config.Flight.MaxSeconds or root.Position.Y < -50
+end
+
+local function fly(root: BasePart, state: any, now: number, deltaTime: number)
+	if tumble(root, state, now, deltaTime) then
 		setPhase(state, "Landed", now)
 		state.SneezeLastDistance = Formulas.ScoredDistance(state.SneezeLaunchForward, forwardPosition(root.Position))
+	end
+end
+
+local function callTheNose(root: BasePart, state: any, now: number)
+	setGhost(root.Parent :: Model, true)
+	state.SneezePathFrom = root.Position
+	setPhase(state, "Sniffed", now)
+end
+
+-- Being shoved scores nothing and earns nothing. You get up where you stopped.
+local function beShoved(humanoid: Humanoid, root: BasePart, state: any, now: number, deltaTime: number)
+	if not tumble(root, state, now, deltaTime) then
+		return
+	end
+	local ground = findGround(root, root.Position + Vector3.new(0, 3, 0), 30)
+	if ground then
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		standUp(humanoid, root, state, ground.Position, if look.Magnitude > 0.1 then look.Unit else Config.Runway.Forward, now)
+	else
+		callTheNose(root, state, now) -- fell off the map
 	end
 end
 
@@ -267,19 +369,10 @@ local function rideTheNose(humanoid: Humanoid, root: BasePart, state: any, now: 
 		end
 	elseif phase == "Popped" then
 		local progress = math.min(1, (elapsed + deltaTime) / nose.PopSeconds)
-		-- Short and tall avatars stand at different heights.
-		local standing = humanoid.HipHeight + root.Size.Y / 2
-		local home = Config.Runway.ReturnPosition + Vector3.new(0, standing, 0)
+		local home = Config.Runway.ReturnPosition + Vector3.new(0, standingHeight(humanoid, root), 0)
 		steerTo(root, arc(nose.NostrilPosition, home, progress, nose.PopHeight), deltaTime)
 		if elapsed >= nose.PopSeconds then
-			local character = root.Parent :: Model
-			setLimp(character, false)
-			setGhost(character, false)
-			character:PivotTo(CFrame.lookAt(home, home + Config.Runway.Forward))
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.AssemblyAngularVelocity = Vector3.zero
-			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-			setPhase(state, "Ready", now)
+			standUp(humanoid, root, state, Config.Runway.ReturnPosition, Config.Runway.Forward, now)
 		end
 	end
 end
@@ -324,10 +417,10 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 			fly(root, state, now, deltaTime)
 		elseif state.SneezePhase == "Landed" then
 			if now - state.SneezePhaseStartedAt >= Config.Flight.ShowResultSeconds then
-				setGhost(character, true)
-				state.SneezePathFrom = root.Position
-				setPhase(state, "Sniffed", now)
+				callTheNose(root, state, now)
 			end
+		elseif state.SneezePhase == "Shoved" then
+			beShoved(humanoid, root, state, now, deltaTime)
 		else
 			rideTheNose(humanoid, root, state, now, deltaTime)
 		end

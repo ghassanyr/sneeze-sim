@@ -41,6 +41,19 @@ Config.GiantNose = {
 	SpinSpeed = 14, -- how fast you tumble while being sucked in
 }
 
+-- What your sneeze does to players near you.
+Config.Knockback = {
+	Radius = 20, -- how close they must be, in studs
+	MinSpeed = 45, -- the weakest shove
+	MaxSpeed = 100, -- the strongest: a full sneeze right next to them
+	Lift = 0.8, -- how much of the shove goes upward
+	SafeSeconds = 3, -- nobody can shove you for this long after you get back up
+}
+
+-- Inside this area nobody can be shoved, and sneezes shove nobody.
+-- It ends where the pepper comes into reach, so you can't sniff in safety.
+Config.SafeArea = { MinX = -30, MaxX = 30, MinZ = 24, MaxZ = 120 }
+
 -- The runway points along negative Z. The start line is at Z = 0, the floor at Y = 0.
 Config.Runway = {
 	Length = 5000,

@@ -187,6 +187,8 @@ local function hintText(meter: number, aiming: boolean, nearPepper: boolean): st
 	return "Go to the pepper"
 end
 
+local showingScore = false
+
 RunService.RenderStepped:Connect(function(deltaTime)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -204,13 +206,17 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	local shown = meterFill.Size.X.Scale
 	meterFill.Size = UDim2.fromScale(shown + (meter - shown) * math.min(1, deltaTime * 20), 1)
 
+	-- The nose also fetches players who were shoved off the map, and they have no score to show.
+	showingScore = phase == "Landed" or (phase == "Sniffed" and showingScore)
 	local message = ""
 	if phase == "Flying" then
 		message = "ACHOO!"
-	elseif phase == "Landed" or phase == "Sniffed" then
+	elseif phase == "Landed" or (phase == "Sniffed" and showingScore) then
 		message = `{root:GetAttribute("SneezeLastDistance") or 0} studs!`
 	elseif phase == "Popped" then
 		message = "POP!"
+	elseif phase == "Shoved" then
+		message = "SNEEZED ON!"
 	end
 	if message ~= bigLabel.Text then
 		bigLabel.Text = message

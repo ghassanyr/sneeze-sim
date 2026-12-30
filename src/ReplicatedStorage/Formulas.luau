@@ -41,6 +41,12 @@ function Formulas.RefillTaps(tokens: number, elapsed: number, perSecond: number,
 	return math.min(burst, tokens + math.max(0, elapsed) * perSecond)
 end
 
+-- How fast a sneeze shoves someone. Closeness is 1 right next to you and 0 at the edge.
+function Formulas.ShoveSpeed(minSpeed: number, maxSpeed: number, power: number, closeness: number): number
+	local strength = math.clamp(power, 0, 1) * (0.5 + 0.5 * math.clamp(closeness, 0, 1))
+	return minSpeed + (maxSpeed - minSpeed) * strength
+end
+
 -- Price of the next level, rounded to the nearest 5 coins.
 function Formulas.UpgradePrice(basePrice: number, growth: number, level: number): number
 	return math.floor(basePrice * growth ^ level / 5 + 0.5) * 5

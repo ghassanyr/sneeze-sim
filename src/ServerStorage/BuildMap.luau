@@ -79,6 +79,19 @@ return function()
 
 	part("StartLine", Vector3.new(runway.Width, 0.1, 2), along(0, 0, 0.05), Color3.new(1, 1, 1), Enum.Material.Neon).CanCollide = false
 
+	-- The safe area: a green floor, with a sign on each side of its edge.
+	local safe = Config.SafeArea
+	local safeColor = Color3.fromRGB(150, 230, 175)
+	local safeWidth, safeLength = safe.MaxX - safe.MinX, safe.MaxZ - safe.MinZ
+	local safeMiddle = Vector3.new((safe.MinX + safe.MaxX) / 2, 0.05, (safe.MinZ + safe.MaxZ) / 2)
+	part("SafeFloor", Vector3.new(safeWidth, 0.1, safeLength), safeMiddle, safeColor).CanCollide = false
+	for _, x in { safe.MinX + 8, safe.MaxX - 8 } do
+		local sign = part("SafeSign", Vector3.new(14, 5, 0.5), Vector3.new(x, 8, safe.MinZ), Color3.fromRGB(35, 120, 75))
+		sign.CanCollide = false
+		write(sign, Enum.NormalId.Front, "SAFE ZONE", Color3.new(1, 1, 1))
+		write(sign, Enum.NormalId.Back, "SNEEZE ZONE", Color3.new(1, 1, 1))
+	end
+
 	-- Distance lines and signs.
 	for distance = runway.MarkerSpacing, runway.Length, runway.MarkerSpacing do
 		local major = distance % 100 == 0

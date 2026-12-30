@@ -105,4 +105,10 @@ near("10% bonus", Formulas.CoinsEarned(100, 0.1, 1), 110)
 near("max bonus", Formulas.CoinsEarned(100, 0.1, 20), 300)
 yes("one good sneeze buys the first lungs", Formulas.CoinsEarned(80, 0.1, 0) >= Formulas.UpgradePrice(lungs.BasePrice, lungs.PriceGrowth, 0))
 
+-- Shoving: numbers copied from Config.Knockback.
+near("weakest shove", Formulas.ShoveSpeed(45, 100, 0, 0), 45)
+near("strongest shove", Formulas.ShoveSpeed(45, 100, 1, 1), 100)
+yes("more power shoves harder", Formulas.ShoveSpeed(45, 100, 1, 0.5) > Formulas.ShoveSpeed(45, 100, 0.2, 0.5))
+yes("closer shoves harder", Formulas.ShoveSpeed(45, 100, 1, 0.9) > Formulas.ShoveSpeed(45, 100, 1, 0.1))
+
 print(`All {passed} checks passed`)
