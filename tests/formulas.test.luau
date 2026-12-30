@@ -80,9 +80,9 @@ yes("accepts 45", Formulas.IsRealNumber(45))
 
 -- Coins and upgrades. These numbers are copied from Config, which only loads inside Roblox.
 -- If you change an upgrade there, change it here too.
-local lungs = { Id = "Lungs", MaxLevel = 25, BasePrice = 60, PriceGrowth = 1.45, PerLevel = 1.165 }
-local sniff = { Id = "Sniff", MaxLevel = 10, BasePrice = 80, PriceGrowth = 2.5, PerLevel = 1 }
-local bonus = { Id = "Bonus", MaxLevel = 20, BasePrice = 100, PriceGrowth = 1.5, PerLevel = 0.1 }
+local lungs = { Id = "Lungs", MaxLevel = 25, BasePrice = 75, PriceGrowth = 1.45, PerLevel = 1.165 }
+local sniff = { Id = "Sniff", MaxLevel = 10, BasePrice = 100, PriceGrowth = 2.5, PerLevel = 1 }
+local bonus = { Id = "Bonus", MaxLevel = 20, BasePrice = 125, PriceGrowth = 1.5, PerLevel = 0.1 }
 local full, runwayLength = 100, 5000
 for _, upgrade in { lungs, sniff, bonus } do
 	local previous = 0

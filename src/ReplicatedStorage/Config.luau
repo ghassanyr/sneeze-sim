@@ -60,7 +60,7 @@ Config.Upgrades = {
 		Id = "Lungs",
 		Name = "Bigger lungs",
 		MaxLevel = 25,
-		BasePrice = 60,
+		BasePrice = 75,
 		PriceGrowth = 1.45,
 		PerLevel = 1.165, -- each level flies 1.165 times as far
 	},
@@ -68,7 +68,7 @@ Config.Upgrades = {
 		Id = "Sniff",
 		Name = "Stronger sniff",
 		MaxLevel = 10,
-		BasePrice = 80,
+		BasePrice = 100,
 		PriceGrowth = 2.5,
 		PerLevel = 1, -- each level needs this many fewer taps
 	},
@@ -76,7 +76,7 @@ Config.Upgrades = {
 		Id = "Bonus",
 		Name = "Coin bonus",
 		MaxLevel = 20,
-		BasePrice = 100,
+		BasePrice = 125,
 		PriceGrowth = 1.5,
 		PerLevel = 0.1, -- each level adds 10% more coins
 	},
@@ -84,7 +84,7 @@ Config.Upgrades = {
 
 -- Start and Stop pick out part of a longer clip, in seconds.
 Config.Sounds = {
-	Sneeze = { Id = 9119304397, Volume = 1, Speed = 1, Start = 0, Stop = 1 },
+	Sneeze = { Id = 9119304618, Volume = 2.5, Speed = 1, Start = 0.05, Stop = 1 },
 	Sniff = { Id = 9119305469, Volume = 0.6, Speed = 1.5, Start = 0, Stop = 0.5 },
 	GiantSniff = { Id = 9119305469, Volume = 1.6, Speed = 0.55, Start = 0, Stop = 1 },
 	Whoosh = { Id = 80984744279155, Volume = 0.5, Speed = 1 },

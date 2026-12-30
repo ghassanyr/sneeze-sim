@@ -41,8 +41,11 @@ task.spawn(function()
 end)
 
 -- Plays a sound that comes from a part, getting quieter with distance.
-local function playFrom(part: BasePart, sound)
+-- Pitch and loudness are optional: 1 is normal, lower is deeper or quieter.
+local function playFrom(part: BasePart, sound, pitch: number?, loudness: number?)
 	local source = makePlayer(sound)
+	source.PlaybackSpeed *= pitch or 1
+	source.Volume *= loudness or 1
 	local emitter = Instance.new("AudioEmitter")
 	emitter.DistanceAttenuationMode = Enum.DistanceAttenuationMode.InverseTapered
 	emitter.DistanceAttenuationBounds = NumberRange.new(25, 350)
@@ -217,7 +220,10 @@ local function onPhase(player: Player, root: BasePart, phase: string)
 	local power = root:GetAttribute("SneezePower") or 0
 	local tip = giantNose:FindFirstChild("Tip")
 	if phase == "Flying" then
-		playFrom(root, Config.Sounds.Sneeze)
+		-- Small sneezes are high and quiet, big ones deep and loud. The random part keeps
+		-- the same sound from getting tiring.
+		local pitch = 1.25 - 0.4 * power + (math.random() - 0.5) * 0.1
+		playFrom(root, Config.Sounds.Sneeze, pitch, 0.5 + 0.5 * power)
 		playFrom(root, Config.Sounds.Whoosh)
 		spray(root, power)
 		if mine then
