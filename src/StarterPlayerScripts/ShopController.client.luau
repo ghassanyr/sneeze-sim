@@ -51,6 +51,18 @@ local function pad(target: GuiObject, x: number, y: number)
 	padding.Parent = target
 end
 
+-- Tells the player about loading and saving. Empty when everything is fine.
+local STATUS_TEXT = {
+	Loading = "Loading your progress...",
+	Slow = "Still loading your progress. You'll earn coins once it's ready.",
+	NotSaving = "Test mode: progress is not being saved",
+}
+local status = makeText("TextLabel", "Status", "", WHITE, gui)
+status.AnchorPoint = Vector2.new(0.5, 0)
+status.Position = UDim2.new(0.5, 0, 0, 14)
+status.Size = UDim2.new(0.4, 0, 0, 20)
+status.TextStrokeTransparency = 0.3
+
 -- 12345 becomes 12,345.
 local function commas(number: number): string
 	local text = tostring(math.floor(number))
@@ -199,16 +211,20 @@ end
 ---------------------------------------------------------------- keep everything up to date
 
 local function refresh()
-	counter.Text = `{commas(get("Coins"))} coins`
+	local loaded = player:GetAttribute("Coins") ~= nil
+	counter.Text = if loaded then `{commas(get("Coins"))} coins` else "Loading..."
+	status.Text = STATUS_TEXT[player:GetAttribute("SaveStatus")] or ""
 	for _, refreshRow in refreshers do
 		refreshRow()
 	end
 end
 
-local shownCoins = get("Coins")
+local shownCoins: number? = player:GetAttribute("Coins")
+player:GetAttributeChangedSignal("SaveStatus"):Connect(refresh)
 player:GetAttributeChangedSignal("Coins"):Connect(function()
 	local coins = get("Coins")
-	if coins > shownCoins then
+	-- The first value is the saved total arriving, not coins just earned.
+	if shownCoins and coins > shownCoins then
 		showEarned(coins - shownCoins)
 	end
 	shownCoins = coins

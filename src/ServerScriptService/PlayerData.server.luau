@@ -1,49 +1,104 @@
 --!strict
--- Coins and upgrades. Only this server script can change them.
--- They are stored as attributes on the player, which everyone can read. If a cheater edits
--- the copy on their own device, the server never sees it.
+-- Coins, upgrades and saving. Only this server script can change them.
+-- The saved copy is each player's profile, looked after by the ProfileStore module.
+-- It is also shown as attributes on the player, which everyone can read. If a cheater edits
+-- the attributes on their own device, the server never sees it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config") :: ModuleScript)
 local Formulas = require(ReplicatedStorage:WaitForChild("Formulas") :: ModuleScript)
+local ProfileStore = require(ServerScriptService:WaitForChild("ProfileStore") :: ModuleScript) :: any
 
 local UPGRADES: { [string]: any } = {}
+local NEW_PLAYER = { Coins = 0, BestDistance = 0, Levels = {} :: { [string]: number } }
 for _, upgrade in Config.Upgrades do
 	UPGRADES[upgrade.Id] = upgrade
+	NEW_PLAYER.Levels[upgrade.Id] = 0
 end
+
+-- Playtests in Studio use their own save files, so testing can never damage real players' progress.
+local store = ProfileStore.New(if RunService:IsStudio() then "PlayerData_Studio" else "PlayerData", NEW_PLAYER)
+
+local profiles: { [Player]: any } = {}
 
 local buyRemote = Instance.new("RemoteEvent")
 buyRemote.Name = "BuyUpgrade"
 buyRemote.Parent = ReplicatedStorage
 
-local function get(player: Player, name: string): number
-	return (player:GetAttribute(name) :: number?) or 0
+-- Returns the player's saved data, or nothing if it isn't safe to change right now.
+local function dataOf(player: Player): any
+	local profile = profiles[player]
+	return if profile and profile:IsActive() then profile.Data else nil
 end
 
 -- The gameplay code reads levels from the character, so copy them there.
 local function copyLevels(player: Player)
+	local data = dataOf(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root then
+	if data and root then
 		for id in UPGRADES do
-			root:SetAttribute(id .. "Level", get(player, id .. "Level"))
+			root:SetAttribute(id .. "Level", data.Levels[id])
 		end
 	end
 end
 
-local function setUp(player: Player)
-	player:SetAttribute("Coins", 0)
-	player:SetAttribute("BestDistance", 0)
-	for id in UPGRADES do
-		player:SetAttribute(id .. "Level", 0)
+local function show(player: Player)
+	local data = dataOf(player)
+	if data then
+		player:SetAttribute("Coins", data.Coins)
+		player:SetAttribute("BestDistance", data.BestDistance)
+		for id in UPGRADES do
+			player:SetAttribute(id .. "Level", data.Levels[id])
+		end
+		copyLevels(player)
 	end
+end
+
+---------------------------------------------------------------- loading and saving
+
+local function onJoin(player: Player)
+	-- Until this says "Ready" or "NotSaving", the player can sneeze but earns and spends nothing.
+	-- That way a failed load can never be mistaken for a new player and saved over.
+	player:SetAttribute("SaveStatus", "Loading")
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("HumanoidRootPart", 10)
 		copyLevels(player)
 	end)
-	copyLevels(player)
+	task.delay(8, function()
+		if player:GetAttribute("SaveStatus") == "Loading" then
+			player:SetAttribute("SaveStatus", "Slow")
+		end
+	end)
+
+	-- This keeps trying until it works or the player leaves.
+	local profile = store:StartSessionAsync("User_" .. player.UserId, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if not profile then
+		player:Kick("Your progress could not be loaded, so nothing was changed. Please rejoin.")
+		return
+	end
+
+	profile:AddUserId(player.UserId) -- lets Roblox find this data if the player asks to delete it
+	profile:Reconcile() -- fills in anything added to the game since their last visit
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your progress was saved and closed on this server. Please rejoin.")
+	end)
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+
+	profiles[player] = profile
+	show(player)
+	player:SetAttribute("SaveStatus", if ProfileStore.DataStoreState == "Access" then "Ready" else "NotSaving")
 end
 
 ---------------------------------------------------------------- earning
@@ -58,15 +113,16 @@ RunService.PostSimulation:Connect(function()
 			continue
 		end
 		local landedAt = root:GetAttribute("SneezePhaseStartedAt") :: number
-		if lastPaid[player] == landedAt then
+		local data = dataOf(player)
+		if not data or lastPaid[player] == landedAt then
 			continue
 		end
 		lastPaid[player] = landedAt
 
 		local distance = (root:GetAttribute("SneezeLastDistance") :: number?) or 0
-		local coins = Formulas.CoinsEarned(distance, UPGRADES.Bonus.PerLevel, get(player, "BonusLevel"))
-		player:SetAttribute("Coins", get(player, "Coins") + coins)
-		player:SetAttribute("BestDistance", math.max(get(player, "BestDistance"), distance))
+		data.Coins += Formulas.CoinsEarned(distance, UPGRADES.Bonus.PerLevel, data.Levels.Bonus)
+		data.BestDistance = math.max(data.BestDistance, distance)
+		show(player)
 	end
 end)
 
@@ -75,24 +131,28 @@ end)
 buyRemote.OnServerEvent:Connect(function(player: Player, id: unknown)
 	-- The device only names an upgrade. The server looks up the price and checks everything.
 	local upgrade = if type(id) == "string" then UPGRADES[id] else nil
-	if not upgrade then
+	local data = dataOf(player)
+	if not upgrade or not data then
 		return
 	end
-	local level = get(player, upgrade.Id .. "Level")
+	local level = data.Levels[upgrade.Id]
 	local price = Formulas.UpgradePrice(upgrade.BasePrice, upgrade.PriceGrowth, level)
-	local coins = get(player, "Coins")
-	if level >= upgrade.MaxLevel or coins < price then
+	if level >= upgrade.MaxLevel or data.Coins < price then
 		return
 	end
-	player:SetAttribute("Coins", coins - price)
-	player:SetAttribute(upgrade.Id .. "Level", level + 1)
-	copyLevels(player)
+	data.Coins -= price
+	data.Levels[upgrade.Id] = level + 1
+	show(player)
 end)
 
-Players.PlayerAdded:Connect(setUp)
-for _, player in Players:GetPlayers() do
-	setUp(player)
-end
 Players.PlayerRemoving:Connect(function(player)
 	lastPaid[player] = nil
+	local profile = profiles[player]
+	if profile then
+		profile:EndSession() -- saves one last time
+	end
 end)
+Players.PlayerAdded:Connect(onJoin)
+for _, player in Players:GetPlayers() do
+	task.spawn(onJoin, player)
+end
