@@ -16,11 +16,16 @@ PhysicsService:CollisionGroupSetCollidable("Characters", "Ghosts", false)
 PhysicsService:CollisionGroupSetCollidable("Ghosts", "Ghosts", false)
 PhysicsService:CollisionGroupSetCollidable("Ghosts", "Default", false)
 
--- Size and position of each piece, in studs, measured from the middle of the face.
+-- The nose is one sculpted shape that sits on the middle of the face, leaning back so the bridge
+-- runs in between the eyes. Two dark pieces fill its nostril holes. All sizes are in studs.
+local NOSE_POSITION = Vector3.new(0, 0, -0.14)
+local NOSE_LEAN = CFrame.Angles(math.rad(28), 0, 0)
+local NOSE_SHAPE = "rbxassetid://82447862524517"
+local NOSE_SHAPE_SIZE = Vector3.new(2.4514, 3.6, 1.7604) -- how big the shape is before resizing
 local NOSE_PIECES = {
-	{ Name = "Tip", Size = Vector3.new(0.85, 0.6, 0.75), Offset = Vector3.new(0, 0, -0.2) },
-	{ Name = "LeftNostril", Size = Vector3.new(0.2, 0.17, 0.2), Offset = Vector3.new(-0.18, -0.13, -0.46), Dark = true },
-	{ Name = "RightNostril", Size = Vector3.new(0.2, 0.17, 0.2), Offset = Vector3.new(0.18, -0.13, -0.46), Dark = true },
+	{ Name = "Nose", Size = Vector3.new(0.94, 0.98, 0.9), Offset = Vector3.zero },
+	{ Name = "LeftNostril", Size = Vector3.new(0.22, 0.13, 0.23), Offset = Vector3.new(-0.21, -0.39, -0.155), Dark = true },
+	{ Name = "RightNostril", Size = Vector3.new(0.22, 0.13, 0.23), Offset = Vector3.new(0.21, -0.39, -0.155), Dark = true },
 }
 
 local function addNose(character: Model)
@@ -46,16 +51,24 @@ local function addNose(character: Model)
 		part.Massless = true
 		part.CastShadow = false
 		part.CollisionGroup = "Characters"
-		part:SetAttribute("Offset", piece.Offset * scale)
 
 		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
+		if piece.Dark then
+			mesh.MeshType = Enum.MeshType.Sphere
+		else
+			mesh.MeshType = Enum.MeshType.FileMesh
+			mesh.MeshId = NOSE_SHAPE
+			mesh.Scale = part.Size / NOSE_SHAPE_SIZE
+		end
 		mesh.Parent = part
+		-- SneezeEffects grows the nose from these. Offset is measured in the piece's own directions.
+		part:SetAttribute("Scale", mesh.Scale)
+		part:SetAttribute("Offset", (NOSE_LEAN:VectorToObjectSpace(NOSE_POSITION) + piece.Offset) * scale)
 
 		local weld = Instance.new("Weld")
 		weld.Part0 = head
 		weld.Part1 = part
-		weld.C0 = center * CFrame.new(piece.Offset * scale)
+		weld.C0 = center * CFrame.new(NOSE_POSITION * scale) * NOSE_LEAN * CFrame.new(piece.Offset * scale)
 		weld.Parent = part
 		part.Parent = nose
 	end

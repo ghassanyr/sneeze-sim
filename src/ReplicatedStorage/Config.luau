@@ -172,6 +172,16 @@ Config.Specials = {
 	MegaSneeze = { Id = 3757068106 }, -- a product: can be bought again and again
 }
 
+-- How often the specials are suggested. Lower numbers = pushier.
+Config.Offers = {
+	EverySeconds = 60, -- at most one card this often, and only right after a landing
+	FirstAfterSeconds = 30, -- new arrivals get to sneeze in peace this long
+	RevengeAfterSeconds = 25, -- being sneezed on can bring a card this soon after the last one
+	ShowSeconds = 8, -- a card leaves by itself after this
+	WiggleSeconds = 12, -- how often the buttons under SHOP wiggle
+	PreviewInStudio = true, -- in Studio, show offers even if you own them or play alone
+}
+
 -- Launches everyone in the server who is outside the safe area.
 Config.MegaSneeze = {
 	CooldownSeconds = 120, -- shared by the whole server

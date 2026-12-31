@@ -35,6 +35,7 @@ local WHITE = Color3.new(1, 1, 1)
 local function announce(place, isNew: boolean)
 	banner.Text = if isNew then `NEW PLACE: {place.Name:upper()}!` else place.Name:upper()
 	banner.TextColor3 = if isNew then GOLD else WHITE
+	banner.Position = UDim2.fromScale(0.5, 0.33)
 	banner.TextTransparency = 0
 	banner.TextStrokeTransparency = 0.3
 	TweenService:Create(banner, TweenInfo.new(if isNew then 2.5 else 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -86,6 +87,7 @@ RunService.RenderStepped:Connect(function()
 
 	local phase = root:GetAttribute("SneezePhase") or "Ready"
 	if phase ~= "Flying" then
+		banner.Position = UDim2.fromScale(0.5, 0.43) -- make room for the coins you just earned
 		lastPlace = 1
 		seenBest = player:GetAttribute("BestDistance")
 		return

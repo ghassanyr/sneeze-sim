@@ -121,9 +121,10 @@ local function drawNose(character: Model, meter: number, aiming: boolean)
 	end
 	for _, part in nose:GetChildren() do
 		local mesh = part:FindFirstChildOfClass("SpecialMesh")
+		local scale = part:GetAttribute("Scale")
 		local offset = part:GetAttribute("Offset")
-		if mesh and offset then
-			mesh.Scale = Vector3.one * grow
+		if mesh and scale and offset then
+			mesh.Scale = scale * grow
 			mesh.Offset = offset * (grow - 1)
 			if not part.Name:find("Nostril") then
 				part.Color = head.Color:Lerp(RED_NOSE, meter * 0.75)

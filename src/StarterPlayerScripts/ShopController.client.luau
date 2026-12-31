@@ -1,59 +1,27 @@
 -- The coin counter and the shop, with one tab for upgrades and one for Robux specials.
 -- It only asks the server to buy. The server decides whether you can.
 
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Formulas = require(ReplicatedStorage:WaitForChild("Formulas"))
+local Interface = require(ReplicatedStorage:WaitForChild("Interface"))
+local Specials = require(ReplicatedStorage:WaitForChild("Specials"))
 local buyRemote = ReplicatedStorage:WaitForChild("BuyUpgrade")
-local specialRemote = ReplicatedStorage:WaitForChild("BuySpecial")
-local megaRemote = ReplicatedStorage:WaitForChild("MegaSneeze")
 
 local player = Players.LocalPlayer
 
-local GOLD = Color3.fromRGB(255, 205, 60)
-local GREEN = Color3.fromRGB(46, 174, 96)
-local GRAY = Color3.fromRGB(120, 124, 135)
-local DARK = Color3.fromRGB(35, 35, 45)
-local WHITE = Color3.new(1, 1, 1)
-
----------------------------------------------------------------- building blocks
+local round, makeText, pad, commas = Interface.Round, Interface.Text, Interface.Pad, Interface.Commas
+local GOLD, GREEN, GRAY = Interface.Gold, Interface.Green, Interface.Gray
+local DARK, WHITE = Interface.Dark, Interface.White
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ShopGui"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 5
 gui.Parent = player:WaitForChild("PlayerGui")
-
-local function round(target: GuiObject, pixels: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, pixels)
-	corner.Parent = target
-end
-
-local function makeText(class: string, name: string, text: string, color: Color3, parent: Instance): any
-	local new: any = Instance.new(class)
-	new.Name = name
-	new.Text = text
-	new.TextColor3 = color
-	new.Font = Enum.Font.FredokaOne
-	new.TextScaled = true
-	new.BorderSizePixel = 0
-	new.BackgroundTransparency = if class == "TextLabel" then 1 else 0
-	new.Parent = parent
-	return new
-end
-
-local function pad(target: GuiObject, x: number, y: number)
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft, padding.PaddingRight = UDim.new(0, x), UDim.new(0, x)
-	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, y), UDim.new(0, y)
-	padding.Parent = target
-end
 
 -- Tells the player about loading and saving. Empty when everything is fine.
 local STATUS_TEXT = {
@@ -66,12 +34,6 @@ status.AnchorPoint = Vector2.new(0.5, 0)
 status.Position = UDim2.new(0.5, 0, 0, 14)
 status.Size = UDim2.new(0.4, 0, 0, 20)
 status.TextStrokeTransparency = 0.3
-
--- 12345 becomes 12,345.
-local function commas(number: number): string
-	local text = tostring(math.floor(number))
-	return (text:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
-end
 
 ---------------------------------------------------------------- coin counter
 
@@ -244,65 +206,22 @@ end
 
 ---------------------------------------------------------------- Robux specials
 
-local ROBUX = utf8.char(0xE002) -- Roblox's own Robux symbol
-
--- Asks Roblox for the real price, so the shop can never show a wrong one.
-local function findPrice(special, kind: Enum.InfoType)
-	while special.Id ~= 0 and not special.Price do
-		local ok, info = pcall(function()
-			return MarketplaceService:GetProductInfoAsync(special.Id, kind)
-		end)
-		if ok then
-			special.Price = if info.IsForSale then info.PriceInRobux else nil
-			return
-		end
-		task.wait(10)
-	end
-end
-
-local double = { Id = Config.Specials.DoubleCoins.Id, Price = nil :: number? }
-local mega = { Id = Config.Specials.MegaSneeze.Id, Price = nil :: number? }
-task.spawn(findPrice, double, Enum.InfoType.GamePass)
-task.spawn(findPrice, mega, Enum.InfoType.Product)
-
 local _, doubleEffect, doubleBuy = makeRow("DoubleCoins", "2x Coins", 1, pages.Specials)
 doubleEffect.Text = "Every sneeze pays double, forever"
 doubleBuy.Activated:Connect(function()
-	specialRemote:FireServer("DoubleCoins")
+	Specials.Buy("DoubleCoins")
 end)
 local _, megaEffect, megaBuy = makeRow("MegaSneeze", "Mega Sneeze", 2, pages.Specials)
 megaEffect.Text = "Launches everyone outside the safe zone"
 megaBuy.Activated:Connect(function()
-	specialRemote:FireServer("MegaSneeze")
+	Specials.Buy("MegaSneeze")
 end)
 
-local function setButton(button, text: string, canBuy: boolean)
-	button.Text = text
-	button.BackgroundColor3 = if canBuy then GREEN else GRAY
-end
-
 local function refreshSpecials()
-	if player:GetAttribute("OwnsDoubleCoins") then
-		setButton(doubleBuy, "OWNED", false)
-	elseif double.Price then
-		setButton(doubleBuy, `{ROBUX} {commas(double.Price)}`, true)
-	else
-		setButton(doubleBuy, "Not for sale yet", false)
-	end
-
-	local wait = math.ceil(megaRemote:GetAttribute("ReadyAt") - Workspace:GetServerTimeNow())
-	if get("MegaCredits") > 0 then
-		setButton(megaBuy, if wait > 0 then `Yours in {wait}s` else "Yours is next!", false)
-	elseif not mega.Price then
-		setButton(megaBuy, "Not for sale yet", false)
-	elseif wait > 0 then
-		setButton(megaBuy, `Wait {wait}s`, false)
-	elseif megaRemote:GetAttribute("Waiting") > 0 then
-		setButton(megaBuy, "Someone is next", false)
-	elseif #Players:GetPlayers() < 2 then
-		setButton(megaBuy, "Nobody to launch", false)
-	else
-		setButton(megaBuy, `{ROBUX} {commas(mega.Price)}`, true)
+	for id, button in { DoubleCoins = doubleBuy, MegaSneeze = megaBuy } do
+		local text, canBuy = Specials.State(id)
+		button.Text = text
+		button.BackgroundColor3 = if canBuy then GREEN else GRAY
 	end
 end
 

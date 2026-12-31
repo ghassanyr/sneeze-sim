@@ -52,7 +52,8 @@ Prices are starting guesses in Robux.
 **Rules**
 - The game stays fun without paying.
 - No loot boxes at launch.
-- No fake countdowns or pop-ups that nag players to buy.
+- Suggest the specials often: always-visible buttons, a billboard, and a card about once a minute after a landing.
+- No fake countdowns or fake discounts. A card never covers an aim, closes with one tap, and only shows what can be bought right then.
 - Mega Sneeze has a server-wide cooldown so it can't be spammed. The game blocks the purchase prompt during the cooldown.
 
 ## Build notes for Claude Code

@@ -99,6 +99,15 @@ return function()
 		local post = part("BoardPost", Vector3.new(1.4, height, 1.4), boardAt, Color3.fromRGB(240, 120, 160))
 		post.CFrame = board.CFrame * CFrame.new(x, height / 2 - boardAt.Y, 1.2)
 	end
+	-- Its twin on the other side, for the specials. OfferController fills it in on each device.
+	local offers = part("OfferBoard", board.Size, boardAt, navy)
+	offers.CFrame = CFrame.lookAt(boardAt * Vector3.new(-1, 1, 1), Vector3.new(0, boardAt.Y, 18))
+	offers.CanCollide = false
+	for _, x in { -8, 8 } do
+		local height = boardAt.Y + boardSize / 2
+		local post = part("BoardPost", Vector3.new(1.4, height, 1.4), boardAt, Color3.fromRGB(255, 205, 60))
+		post.CFrame = offers.CFrame * CFrame.new(x, height / 2 - boardAt.Y, 1.2)
+	end
 	local screen = Instance.new("SurfaceGui")
 	screen.Name = "Screen"
 	screen.Face = Enum.NormalId.Front
