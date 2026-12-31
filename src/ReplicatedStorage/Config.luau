@@ -96,10 +96,10 @@ Config.Upgrades = {
 }
 
 -- Things sold for Robux. The prices are set on Roblox's website, not here.
--- An Id of 0 means "not created yet", and the shop then says it isn't for sale.
+-- With an Id of 0, the shop says the item isn't for sale.
 Config.Specials = {
-	DoubleCoins = { Id = 0, Multiplier = 2 }, -- a pass: bought once, kept forever
-	MegaSneeze = { Id = 0 }, -- a product: can be bought again and again
+	DoubleCoins = { Id = 2136120378, Multiplier = 2 }, -- a pass: bought once, kept forever
+	MegaSneeze = { Id = 3757068106 }, -- a product: can be bought again and again
 }
 
 -- Launches everyone in the server who is outside the safe area.
