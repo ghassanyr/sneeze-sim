@@ -40,7 +40,7 @@ return function()
 	local function write(target, face, text, color)
 		local surface = Instance.new("SurfaceGui")
 		surface.Face = face
-		surface.CanvasSize = Vector2.new(200, 100) -- small canvas = big text
+		surface.CanvasSize = Vector2.new(100 * target.Size.X / target.Size.Y, 100) -- the shape of the sign, so letters aren't stretched
 		surface.LightInfluence = 0 -- readable in the shade too
 		surface.Parent = target
 		local label = Instance.new("TextLabel")
@@ -57,25 +57,8 @@ return function()
 		return runway.StartLine + runway.Forward * distance + Vector3.new(x, y, 0)
 	end
 
-	-- Ground: the runway changes color every 500 studs, so you can see how far you got.
-	local back = 120
-	local thick = 60 -- a thin floor lets very fast landings punch an arm or leg through
-	local colors = {
-		Color3.fromRGB(255, 173, 173), Color3.fromRGB(255, 214, 165), Color3.fromRGB(253, 255, 182),
-		Color3.fromRGB(202, 255, 191), Color3.fromRGB(155, 246, 255), Color3.fromRGB(160, 196, 255),
-		Color3.fromRGB(189, 178, 255), Color3.fromRGB(255, 198, 255),
-	}
-	part("RunwayStart", Vector3.new(runway.Width, thick, back), along(-back / 2, 0, -thick / 2), Color3.fromRGB(235, 235, 245))
-	for index = 1, runway.Length / 500 do
-		local color = colors[(index - 1) % #colors + 1]
-		part("Runway" .. index, Vector3.new(runway.Width, thick, 500), along(index * 500 - 250, 0, -thick / 2), color)
-	end
-	-- Grass, wide on both sides, slightly lower so the two surfaces don't flicker.
-	local total = runway.Length + back + 200
-	for index = 1, 3 do
-		local length = total / 3
-		part("Grass" .. index, Vector3.new(1200, thick, length), along(-back + length * (index - 0.5), 0, -thick / 2 - 0.2), Color3.fromRGB(110, 185, 95), Enum.Material.Grass)
-	end
+	-- The ground, scenery, things to smash, rings and trampolines.
+	require(game:GetService("ServerStorage").Places:Clone())(map, Config, { part = part, blob = blob, write = write, along = along })
 
 	part("StartLine", Vector3.new(runway.Width, 0.1, 2), along(0, 0, 0.05), Color3.new(1, 1, 1), Enum.Material.Neon).CanCollide = false
 
@@ -156,15 +139,6 @@ return function()
 		boardText("Distance", "", 720, 0, 200, rowHeight - 6, color, Enum.TextXAlignment.Right, row)
 	end
 	boardText("Footer", "", 0, 940, 1000, 45, Color3.fromRGB(190, 200, 220), Enum.TextXAlignment.Center)
-
-	-- Giant tissue boxes down the left side.
-	local boxColors = { Color3.fromRGB(90, 170, 240), Color3.fromRGB(240, 120, 160), Color3.fromRGB(130, 200, 120) }
-	for index = 1, 24 do
-		local distance = index * 200 - 60
-		local x = -runway.Width / 2 - 16
-		part("TissueBox", Vector3.new(12, 8, 16), along(distance, x, 4), boxColors[(index - 1) % 3 + 1])
-		blob("Tissue", Vector3.new(5, 9, 8), along(distance, x, 10), Color3.new(1, 1, 1))
-	end
 
 	-- The pepper pile and its shaker.
 	local at = runway.PepperPosition

@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config") :: ModuleScript)
 local Formulas = require(ReplicatedStorage:WaitForChild("Formulas") :: ModuleScript)
 local ProfileStore = require(ServerScriptService:WaitForChild("ProfileStore") :: ModuleScript) :: any
 local Purchases = require(ServerScriptService:WaitForChild("Purchases") :: ModuleScript)
+local CrashBonus = require(ServerScriptService:WaitForChild("CrashBonus") :: ModuleScript)
 
 local UPGRADES: { [string]: any } = {}
 local NEW_PLAYER = {
@@ -119,11 +120,12 @@ end
 
 local lastPaid: { [Player]: number } = {}
 
-local function pay(player: Player, distance: number)
+-- Things smashed on the way count like extra studs, so the coin bonus and 2x Coins apply to them too.
+local function pay(player: Player, distance: number, smashed: number)
 	local multiplier = Purchases.CoinMultiplier(player) -- may take a moment, so read the data after it
 	local data = dataOf(player)
 	if data then
-		data.Coins += Formulas.CoinsEarned(distance, UPGRADES.Bonus.PerLevel, data.Levels.Bonus) * multiplier
+		data.Coins += Formulas.CoinsEarned(distance + smashed, UPGRADES.Bonus.PerLevel, data.Levels.Bonus) * multiplier
 		show(player)
 	end
 end
@@ -132,7 +134,11 @@ end
 RunService.PostSimulation:Connect(function()
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not root or root:GetAttribute("SneezePhase") ~= "Landed" then
+		if not root then
+			continue
+		end
+		CrashBonus.Track(player, root)
+		if root:GetAttribute("SneezePhase") ~= "Landed" then
 			continue
 		end
 		local landedAt = root:GetAttribute("SneezePhaseStartedAt") :: number
@@ -145,7 +151,7 @@ RunService.PostSimulation:Connect(function()
 		local distance = (root:GetAttribute("SneezeLastDistance") :: number?) or 0
 		data.BestDistance = math.max(data.BestDistance, distance)
 		show(player)
-		task.spawn(pay, player, distance)
+		task.spawn(pay, player, distance, CrashBonus.Collected(player))
 	end
 end)
 
@@ -172,6 +178,7 @@ Purchases.Start(profileOf, show)
 
 Players.PlayerRemoving:Connect(function(player)
 	lastPaid[player] = nil
+	CrashBonus.Forget(player)
 	local profile = profiles[player]
 	if profile then
 		profile:EndSession() -- saves one last time

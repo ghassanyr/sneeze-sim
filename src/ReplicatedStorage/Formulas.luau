@@ -67,6 +67,35 @@ function Formulas.CoinsEarned(distance: number, bonusPerLevel: number, level: nu
 	return math.floor(distance * (1 + bonusPerLevel * level) + 0.000001)
 end
 
+-- True if a straight step from a to b passes within some distance of a spot.
+-- Checking the whole step matters: a fast sneeze moves 16 studs between two looks.
+function Formulas.PassesNear(
+	ax: number, ay: number, az: number,
+	bx: number, by: number, bz: number,
+	x: number, y: number, z: number,
+	reach: number
+): boolean
+	local dx, dy, dz = bx - ax, by - ay, bz - az
+	local length = dx * dx + dy * dy + dz * dz
+	local along = 0
+	if length > 0 then
+		along = math.clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / length, 0, 1)
+	end
+	local ex, ey, ez = ax + dx * along - x, ay + dy * along - y, az + dz * along - z
+	return ex * ex + ey * ey + ez * ez <= reach * reach
+end
+
+-- Number of the place at this distance. Places are listed from near to far.
+function Formulas.PlaceAt(places: { any }, distance: number): number
+	local found = 1
+	for index, place in places do
+		if distance >= place.From then
+			found = index
+		end
+	end
+	return found
+end
+
 -- Joins the saved all-time list with the players here right now, so a new record shows at once.
 -- Keeps each player's best, sorts from far to near and returns the top few.
 function Formulas.TopList(saved: { any }, here: { any }, rows: number): { any }

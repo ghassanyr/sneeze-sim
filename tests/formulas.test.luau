@@ -127,4 +127,15 @@ yes("players without a score are left out", listed({}, { { Id = 1, Best = 0 } },
 yes("only the top rows", listed({ { Id = 1, Best = 1 }, { Id = 2, Best = 2 }, { Id = 3, Best = 3 } }, {}, 2) == "3:3 2:2")
 yes("ties keep a steady order", listed({ { Id = 9, Best = 5 }, { Id = 4, Best = 5 } }, {}, 10) == "4:5 9:5")
 
+-- Smashing things: a step from a to b, and a spot with some reach.
+yes("a fast step can't skip past something", Formulas.PassesNear(0, 5, 0, 0, 5, -60, 3, 5, -30, 4))
+yes("passing too far to the side misses", not Formulas.PassesNear(0, 5, 0, 0, 5, -60, 5, 5, -30, 4))
+yes("something ahead isn't hit yet", not Formulas.PassesNear(0, 5, 0, 0, 5, -10, 0, 5, -20, 4))
+yes("standing still inside it counts", Formulas.PassesNear(1, 1, 1, 1, 1, 1, 2, 1, 1, 4))
+
+local places = { { From = 0 }, { From = 130 }, { From = 400 } }
+near("before the start is the first place", Formulas.PlaceAt(places, -50), 1)
+near("a place begins at its first stud", Formulas.PlaceAt(places, 130), 2)
+near("far away is the last place", Formulas.PlaceAt(places, 9999), 3)
+
 print(`All {passed} checks passed`)

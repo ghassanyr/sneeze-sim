@@ -58,6 +58,8 @@ local DEFAULTS = {
 	SneezeLaunchForward = 0,
 	SneezeTouchedAt = 0,
 	SneezeRestingAt = 0,
+	SneezeBounces = 0, -- trampolines used in this flight
+	SneezeBouncedAt = 0,
 	SneezePathFrom = Vector3.zero,
 	SneezeLastDistance = 0,
 	SneezeSafeUntil = 0, -- can't be shoved before this time
@@ -88,6 +90,7 @@ end
 local function setPhase(state: any, phase: string, now: number)
 	state.SneezePhase = phase
 	state.SneezePhaseStartedAt = now
+	state.SneezeBounces = 0
 end
 
 local function isHeld(context: Instance, name: string): boolean
@@ -140,17 +143,22 @@ local function keepFloppy(humanoid: Humanoid, character: Model)
 	end
 end
 
--- Goes floppy first, then throws every body part. Throwing only the torso would lose speed,
--- because it would have to drag the loose arms, legs and head along.
-local function throw(humanoid: Humanoid, root: BasePart, velocity: Vector3, spin: Vector3)
-	local character = root.Parent :: Model
-	keepFloppy(humanoid, character)
+-- Moves every body part. Pushing only the torso would lose speed, because it would have to
+-- drag the loose arms, legs and head along.
+local function push(character: Model, velocity: Vector3, spin: Vector3)
 	for _, part in character:GetChildren() do
 		if part:IsA("BasePart") then
 			part.AssemblyLinearVelocity = velocity
 			part.AssemblyAngularVelocity = spin
 		end
 	end
+end
+
+-- Goes floppy first, then flies.
+local function throw(humanoid: Humanoid, root: BasePart, velocity: Vector3, spin: Vector3)
+	local character = root.Parent :: Model
+	keepFloppy(humanoid, character)
+	push(character, velocity, spin)
 end
 
 -- Looks straight down for something solid. Players don't count as ground.
@@ -314,11 +322,40 @@ end
 
 ---------------------------------------------------------------- flying and landing
 
+-- Trampolines only exist as numbers in Config, so the device and the server always agree.
+local function tryTrampoline(root: BasePart, state: any, now: number): boolean
+	local settings = Config.Trampolines
+	if state.SneezeBounces >= settings.MaxBounces then
+		return false
+	end
+	local side, forward = root.Position.X - Config.Runway.StartLine.X, forwardPosition(root.Position)
+	for _, spot in settings.Spots do
+		local dx, dz = side - spot.X, forward - spot.Distance
+		if dx * dx + dz * dz <= settings.Radius * settings.Radius then
+			local sideways = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+			local direction = if sideways.Magnitude > 0.1 then sideways.Unit else Config.Runway.Forward
+			local speed = math.clamp(sideways.Magnitude, settings.MinForward, settings.MaxForward)
+			local spin = direction:Cross(Vector3.yAxis) * -Config.Flight.TumbleSpeed
+			push(root.Parent :: Model, direction * speed + Vector3.new(0, settings.UpSpeed, 0), spin)
+			state.SneezeBounces += 1
+			state.SneezeBouncedAt = now
+			state.SneezeTouchedAt = 0
+			state.SneezeRestingAt = 0
+			return true
+		end
+	end
+	return false
+end
+
 -- One step of tumbling, bouncing and sliding. Returns true once the body has come to rest.
 local function tumble(root: BasePart, state: any, now: number, deltaTime: number): boolean
 	local flightTime = now - state.SneezePhaseStartedAt
 	-- Ignore the first moment, while the character is still leaving the ground.
-	local touching = flightTime > 0.25 and findGround(root, root.Position, 4.5) ~= nil
+	local airTime = now - math.max(state.SneezePhaseStartedAt, state.SneezeBouncedAt)
+	local touching = airTime > 0.25 and findGround(root, root.Position, 4.5) ~= nil
+	if touching and tryTrampoline(root, state, now) then
+		return false
+	end
 	if touching and state.SneezeTouchedAt == 0 then
 		state.SneezeTouchedAt = now
 	end
